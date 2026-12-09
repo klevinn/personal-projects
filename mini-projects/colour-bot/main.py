@@ -6,6 +6,7 @@ import time
 import math
 import threading
 
+from collections import deque
 from pynput import mouse, keyboard
 from pynput.mouse import Controller
 
@@ -15,10 +16,25 @@ from pynput.mouse import Controller
 # ==========================================
 
 MIN_AREA = 100
-MAX_TRACK_DISTANCE = 250
-SMOOTHING = 0.35
 
+# Tracking
+MAX_TRACK_DISTANCE = 250
+REACQUIRE_DISTANCE = 700
+SMOOTHING = 0.55
 PERSISTENCE_SECONDS = 1.0
+
+# Cursor movement
+CURSOR_MAX_SPEED = 1200
+CURSOR_GAIN = 8.0
+CURSOR_DEADZONE = 5
+
+# Motion trail
+TRAIL_LENGTH = 40
+
+# Movement analysis
+SPEED_SMOOTHING = 0.35
+STATIONARY_THRESHOLD = 10
+MAX_MOTION_INTERVAL = 0.25
 
 PREVIEW_NAME = "Colour Bot - Live Tracking"
 PREVIEW_X = 20
@@ -33,38 +49,27 @@ PREVIEW_HEIGHT = 450
 
 def get_manual_colour():
     """Get RGB colour from terminal."""
-
     while True:
         try:
             value = input("Enter RGB (e.g. 255, 0, 0): ")
+            rgb = tuple(int(x.strip()) for x in value.split(","))
 
-            rgb = tuple(
-                int(x.strip())
-                for x in value.split(",")
-            )
-
-            if len(rgb) != 3:
-                raise ValueError
-
-            if any(x < 0 or x > 255 for x in rgb):
+            if len(rgb) != 3 or any(x < 0 or x > 255 for x in rgb):
                 raise ValueError
 
             return rgb
-
         except ValueError:
             print("Invalid RGB. Try again.")
 
 
 def pick_screen_colour(sct, monitor):
     """Sample a screen pixel after a mouse click."""
-
     print("\nColour picker activated!")
     print("Left-click a colour outside the preview window.")
 
     result = {}
 
     def on_click(x, y, button, pressed):
-
         if not pressed or button != mouse.Button.left:
             return
 
@@ -88,7 +93,6 @@ def pick_screen_colour(sct, monitor):
         )
 
         print(f"Selected RGB: {result['rgb']}")
-
         return False
 
     listener = mouse.Listener(on_click=on_click)
@@ -100,14 +104,8 @@ def pick_screen_colour(sct, monitor):
 
 def rgb_to_hsv(rgb):
     """Convert RGB to OpenCV HSV."""
-
     pixel = np.uint8([[rgb]])
-
-    hsv = cv2.cvtColor(
-        pixel,
-        cv2.COLOR_RGB2HSV
-    )
-
+    hsv = cv2.cvtColor(pixel, cv2.COLOR_RGB2HSV)
     return hsv[0, 0]
 
 
@@ -117,37 +115,20 @@ def rgb_to_hsv(rgb):
 
 def detect_colour(screenshot, target_hsv):
     """Detect pixels similar to the selected colour."""
-
-    bgr = cv2.cvtColor(
-        screenshot,
-        cv2.COLOR_BGRA2BGR
-    )
-
-    hsv = cv2.cvtColor(
-        bgr,
-        cv2.COLOR_BGR2HSV
-    )
+    bgr = cv2.cvtColor(screenshot, cv2.COLOR_BGRA2BGR)
+    hsv = cv2.cvtColor(bgr, cv2.COLOR_BGR2HSV)
 
     h, s, v = [int(x) for x in target_hsv]
 
     if s < 40:
-
         match = (
             (np.abs(hsv[:, :, 1].astype(int) - s) <= 40)
             &
             (np.abs(hsv[:, :, 2].astype(int) - v) <= 50)
         )
-
     else:
-
-        hue_diff = np.abs(
-            hsv[:, :, 0].astype(int) - h
-        )
-
-        hue_diff = np.minimum(
-            hue_diff,
-            180 - hue_diff
-        )
+        hue_diff = np.abs(hsv[:, :, 0].astype(int) - h)
+        hue_diff = np.minimum(hue_diff, 180 - hue_diff)
 
         match = (
             (hue_diff <= 10)
@@ -166,18 +147,15 @@ def detect_colour(screenshot, target_hsv):
 
 def get_candidates(contours, monitor):
     """Extract valid colour regions."""
-
     candidates = []
 
     for contour in contours:
-
         area = cv2.contourArea(contour)
 
         if area < MIN_AREA:
             continue
 
         x, y, w, h = cv2.boundingRect(contour)
-
         center_x = x + w // 2 + monitor["left"]
         center_y = y + h // 2 + monitor["top"]
 
@@ -190,37 +168,28 @@ def get_candidates(contours, monitor):
     return candidates
 
 
-def find_target(candidates, previous_center):
-    """Select the largest initial target or nearest existing target."""
-
+def find_target(candidates, previous_center, max_distance=MAX_TRACK_DISTANCE):
+    """Find the largest initial target or nearest candidate within a distance limit."""
     if not candidates:
         return None
 
-    # Initial acquisition
     if previous_center is None:
+        return max(candidates, key=lambda item: item["area"])
 
-        return max(
-            candidates,
-            key=lambda item: item["area"]
-        )
-
-    # Find nearest candidate
     nearest = min(
         candidates,
         key=lambda item: (
             (item["center"][0] - previous_center[0]) ** 2
-            +
-            (item["center"][1] - previous_center[1]) ** 2
+            + (item["center"][1] - previous_center[1]) ** 2
         )
     )
 
     distance_squared = (
         (nearest["center"][0] - previous_center[0]) ** 2
-        +
-        (nearest["center"][1] - previous_center[1]) ** 2
+        + (nearest["center"][1] - previous_center[1]) ** 2
     )
 
-    if distance_squared > MAX_TRACK_DISTANCE ** 2:
+    if distance_squared > max_distance ** 2:
         return None
 
     return nearest
@@ -231,11 +200,9 @@ def find_target(candidates, previous_center):
 # ==========================================
 
 def get_cursor_info(mouse_controller, target):
-
     cursor_x, cursor_y = mouse_controller.position
 
     if target is None:
-
         return {
             "cursor": (cursor_x, cursor_y),
             "target": None,
@@ -244,8 +211,7 @@ def get_cursor_info(mouse_controller, target):
 
     dx = target[0] - cursor_x
     dy = target[1] - cursor_y
-
-    distance = math.sqrt(dx ** 2 + dy ** 2)
+    distance = math.hypot(dx, dy)
 
     return {
         "cursor": (cursor_x, cursor_y),
@@ -260,23 +226,139 @@ def get_cursor_info(mouse_controller, target):
 # ==========================================
 
 def smooth_position(current, previous):
-
     if previous is None:
         return current
 
     alpha = SMOOTHING
-
-    x = int(
-        alpha * current[0]
-        + (1 - alpha) * previous[0]
-    )
-
-    y = int(
-        alpha * current[1]
-        + (1 - alpha) * previous[1]
-    )
+    x = int(alpha * current[0] + (1 - alpha) * previous[0])
+    y = int(alpha * current[1] + (1 - alpha) * previous[1])
 
     return (x, y)
+
+
+# ==========================================
+# CURSOR MOVEMENT
+# ==========================================
+
+def move_cursor_towards(mouse_controller, target, delta_time):
+    """Move the cursor using time-based proportional movement."""
+    cursor_x, cursor_y = mouse_controller.position
+
+    dx = target[0] - cursor_x
+    dy = target[1] - cursor_y
+    distance = math.hypot(dx, dy)
+
+    if distance <= CURSOR_DEADZONE:
+        return
+
+    speed = min(CURSOR_MAX_SPEED, distance * CURSOR_GAIN)
+    step = min(distance, speed * delta_time)
+
+    direction_x = dx / distance
+    direction_y = dy / distance
+
+    new_x = round(cursor_x + direction_x * step)
+    new_y = round(cursor_y + direction_y * step)
+
+    mouse_controller.position = (new_x, new_y)
+
+
+# ==========================================
+# MOTION ANALYSIS
+# ==========================================
+
+def get_direction(dx, dy):
+    """Convert movement coordinates into a compass direction."""
+    angle = math.degrees(math.atan2(dy, dx))
+
+    directions = [
+        "RIGHT",
+        "DOWN-RIGHT",
+        "DOWN",
+        "DOWN-LEFT",
+        "LEFT",
+        "UP-LEFT",
+        "UP",
+        "UP-RIGHT"
+    ]
+
+    index = round(angle / 45) % 8
+    return directions[index]
+
+
+def calculate_motion(current, previous, delta_time, previous_speed):
+    """Calculate target speed, direction and acceleration."""
+    if previous is None or delta_time <= 0 or delta_time > MAX_MOTION_INTERVAL:
+        return None, None, None, None
+
+    dx = current[0] - previous[0]
+    dy = current[1] - previous[1]
+
+    distance = math.hypot(dx, dy)
+    raw_speed = distance / delta_time
+
+    if raw_speed < STATIONARY_THRESHOLD:
+        direction = "STATIONARY"
+    else:
+        direction = get_direction(dx, dy)
+
+    # Smooth speed to reduce measurement noise
+    if previous_speed is None:
+        speed = raw_speed
+    else:
+        speed = (
+            SPEED_SMOOTHING * raw_speed
+            + (1 - SPEED_SMOOTHING) * previous_speed
+        )
+
+    # Calculate acceleration from the change in smoothed speed
+    if previous_speed is None:
+        acceleration = None
+    else:
+        acceleration = (speed - previous_speed) / delta_time
+
+    return speed, direction, acceleration, speed
+
+
+# ==========================================
+# MOTION TRAIL
+# ==========================================
+
+def draw_motion_trail(preview, trail, monitor):
+    """Draw the target's recent movement history."""
+    if len(trail) < 2:
+        return
+
+    points = [
+        (
+            point[0] - monitor["left"],
+            point[1] - monitor["top"]
+        )
+        for point in trail
+    ]
+
+    total_segments = len(points) - 1
+
+    for i in range(total_segments):
+        brightness = int(50 + 205 * ((i + 1) / total_segments))
+        trail_colour = (0, brightness, brightness)
+
+        cv2.line(
+            preview,
+            points[i],
+            points[i + 1],
+            trail_colour,
+            3,
+            cv2.LINE_AA
+        )
+
+    cv2.circle(
+        preview,
+        points[-1],
+        4,
+        (0, 255, 255),
+        -1
+    )
 
 
 # ==========================================
@@ -284,12 +366,11 @@ def smooth_position(current, previous):
 # ==========================================
 
 def main():
-
     pick_requested = threading.Event()
     mouse_controller = Controller()
+    cursor_control = {"enabled": False}
 
     with mss.MSS() as sct:
-
         monitor = sct.monitors[1]
 
         print("\n========== COLOUR BOT ==========")
@@ -299,20 +380,13 @@ def main():
         choice = input("\nChoose method: ")
 
         if choice == "1":
-
             target_rgb = get_manual_colour()
-
         elif choice == "2":
-
-            target_rgb = pick_screen_colour(
-                sct,
-                monitor
-            )
+            target_rgb = pick_screen_colour(sct, monitor)
 
             if target_rgb is None:
                 print("No colour selected.")
                 return
-
         else:
             print("Invalid selection.")
             return
@@ -323,68 +397,75 @@ def main():
         previous_center = None
         last_seen_time = None
         target_area = 0
+        trail = deque(maxlen=TRAIL_LENGTH)
 
-        # Keyboard shortcut
+        # Movement timing
+        previous_move_time = time.monotonic()
+
+        # Motion analysis variables
+        motion_previous_center = None
+        motion_previous_time = None
+        previous_speed = None
+
+        speed = None
+        direction = None
+        acceleration = None
+
+        # ======================================
+        # KEYBOARD CONTROLS
+        # ======================================
+
         def request_picker():
             pick_requested.set()
 
+        def toggle_cursor_control():
+            cursor_control["enabled"] = not cursor_control["enabled"]
+
+            if cursor_control["enabled"]:
+                print("\nCURSOR CONTROL ENABLED")
+            else:
+                print("\nCURSOR CONTROL DISABLED")
+
+        def stop_cursor_control():
+            cursor_control["enabled"] = False
+            print("\nEMERGENCY STOP: Cursor control disabled.")
+
         hotkeys = keyboard.GlobalHotKeys({
-            "<ctrl>+<alt>+c": request_picker
+            "<ctrl>+<alt>+c": request_picker,
+            "<ctrl>+<alt>+m": toggle_cursor_control,
+            "<ctrl>+<alt>+s": stop_cursor_control
         })
 
         hotkeys.start()
 
-        # Create preview
-        cv2.namedWindow(
-            PREVIEW_NAME,
-            cv2.WINDOW_NORMAL
-        )
+        # ======================================
+        # CREATE PREVIEW
+        # ======================================
 
-        cv2.resizeWindow(
-            PREVIEW_NAME,
-            PREVIEW_WIDTH,
-            PREVIEW_HEIGHT
-        )
+        cv2.namedWindow(PREVIEW_NAME, cv2.WINDOW_NORMAL)
+        cv2.resizeWindow(PREVIEW_NAME, PREVIEW_WIDTH, PREVIEW_HEIGHT)
+        cv2.moveWindow(PREVIEW_NAME, PREVIEW_X, PREVIEW_Y)
 
-        cv2.moveWindow(
-            PREVIEW_NAME,
-            PREVIEW_X,
-            PREVIEW_Y
-        )
-
-        # Preview exclusion region
-        mask_x1 = max(
-            0,
-            PREVIEW_X - monitor["left"] - 30
-        )
-
-        mask_y1 = max(
-            0,
-            PREVIEW_Y - monitor["top"] - 30
-        )
-
-        mask_x2 = min(
-            monitor["width"],
-            mask_x1 + 900
-        )
-
-        mask_y2 = min(
-            monitor["height"],
-            mask_y1 + 520
-        )
+        mask_x1 = max(0, PREVIEW_X - monitor["left"] - 30)
+        mask_y1 = max(0, PREVIEW_Y - monitor["top"] - 30)
+        mask_x2 = min(monitor["width"], mask_x1 + 900)
+        mask_y2 = min(monitor["height"], mask_y1 + 520)
 
         print("\n========== BOT STARTED ==========")
         print(f"Target RGB: {target_rgb}")
+        print(f"Normal tracking distance: {MAX_TRACK_DISTANCE}px")
+        print(f"Reacquisition distance: {REACQUIRE_DISTANCE}px")
         print("CTRL + ALT + C: Change colour")
+        print("CTRL + ALT + M: Toggle cursor movement")
+        print("CTRL + ALT + S: Emergency stop")
         print("Q: Quit")
         print("CTRL + C: Stop from terminal")
-
         print(f"Target persistence: {PERSISTENCE_SECONDS}s")
+        print(f"Trail history: {TRAIL_LENGTH} positions")
+        print("Cursor control starts DISABLED.")
 
         try:
-
             while True:
-
                 current_time = time.monotonic()
 
                 # ------------------------------
@@ -392,47 +473,44 @@ def main():
                 # ------------------------------
 
                 if pick_requested.is_set():
-
                     pick_requested.clear()
+                    cursor_control["enabled"] = False
 
-                    new_rgb = pick_screen_colour(
-                        sct,
-                        monitor
-                    )
+                    new_rgb = pick_screen_colour(sct, monitor)
 
                     if new_rgb is not None:
-
                         target_rgb = new_rgb
                         target_hsv = rgb_to_hsv(target_rgb)
 
                         previous_center = None
                         last_seen_time = None
                         target_area = 0
+                        trail.clear()
+
+                        motion_previous_center = None
+                        motion_previous_time = None
+                        previous_speed = None
+
+                        speed = None
+                        direction = None
+                        acceleration = None
 
                         print(f"\nNew target: {target_rgb}")
+
+                    previous_move_time = time.monotonic()
 
                 # ------------------------------
                 # SCREEN CAPTURE
                 # ------------------------------
 
-                screenshot = np.array(
-                    sct.grab(monitor)
-                )
+                screenshot = np.array(sct.grab(monitor))
 
                 # ------------------------------
                 # COLOUR DETECTION
                 # ------------------------------
 
-                mask = detect_colour(
-                    screenshot,
-                    target_hsv
-                )
-
-                # Exclude preview window from detection
-                mask[
-                    mask_y1:mask_y2,
-                    mask_x1:mask_x2
-                ] = 0
+                mask = detect_colour(screenshot, target_hsv)
+                mask[mask_y1:mask_y2, mask_x1:mask_x2] = 0
 
                 contours, _ = cv2.findContours(
                     mask,
@@ -440,10 +518,7 @@ def main():
                     cv2.CHAIN_APPROX_SIMPLE
                 )
 
-                candidates = get_candidates(
-                    contours,
-                    monitor
-                )
+                candidates = get_candidates(contours, monitor)
 
                 # ------------------------------
                 # TARGET TRACKING
@@ -451,47 +526,139 @@ def main():
 
                 target = find_target(
                     candidates,
-                    previous_center
+                    previous_center,
+                    MAX_TRACK_DISTANCE
                 )
+
+                reacquired = False
+
+                if (
+                    target is None
+                    and previous_center is not None
+                    and last_seen_time is not None
+                    and current_time - last_seen_time <= PERSISTENCE_SECONDS
+                ):
+                    target = find_target(
+                        candidates,
+                        previous_center,
+                        REACQUIRE_DISTANCE
+                    )
+
+                    if target is not None:
+                        reacquired = True
 
                 status = "SEARCHING"
                 display_center = None
 
                 if target is not None:
-
-                    # Confirmed detection
                     new_center = target["center"]
 
-                    previous_center = smooth_position(
-                        new_center,
-                        previous_center
-                    )
+                    if reacquired:
+                        previous_center = new_center
+                        trail.clear()
+                        status = "REACQUIRED"
+
+                        # Reset motion calculations after reacquisition
+                        motion_previous_center = None
+                        motion_previous_time = None
+                        previous_speed = None
+
+                        speed = None
+                        direction = None
+                        acceleration = None
+                    else:
+                        previous_center = smooth_position(
+                            new_center,
+                            previous_center
+                        )
+                        status = "TRACKING"
 
                     last_seen_time = current_time
                     target_area = target["area"]
-
                     display_center = previous_center
-                    status = "TRACKING"
+
+                    trail.append(display_center)
+
+                    # ------------------------------
+                    # MOVEMENT ANALYSIS
+                    # ------------------------------
+
+                    if status == "TRACKING":
+                        if motion_previous_center is not None:
+                            motion_dt = current_time - motion_previous_time
+
+                            speed, direction, acceleration, previous_speed = (
+                                calculate_motion(
+                                    display_center,
+                                    motion_previous_center,
+                                    motion_dt,
+                                    previous_speed
+                                )
+                            )
+                        else:
+                            speed = None
+                            direction = None
+                            acceleration = None
+                            previous_speed = None
+
+                        motion_previous_center = display_center
+                        motion_previous_time = current_time
 
                 elif (
                     previous_center is not None
                     and last_seen_time is not None
                     and current_time - last_seen_time <= PERSISTENCE_SECONDS
                 ):
-
-                    # Temporarily remember previous position
                     display_center = previous_center
-
                     status = "TARGET LOST - REMEMBERING"
 
-                else:
+                    # Avoid calculating movement across a tracking gap
+                    motion_previous_center = None
+                    motion_previous_time = None
+                    previous_speed = None
 
-                    # Persistence expired
+                    speed = None
+                    direction = None
+                    acceleration = None
+
+                else:
                     previous_center = None
                     last_seen_time = None
                     target_area = 0
+                    trail.clear()
+
+                    motion_previous_center = None
+                    motion_previous_time = None
+                    previous_speed = None
+
+                    speed = None
+                    direction = None
+                    acceleration = None
 
                     status = "SEARCHING"
+
+                # ------------------------------
+                # CURSOR MOVEMENT
+                # ------------------------------
+
+                if (
+                    cursor_control["enabled"]
+                    and status in ("TRACKING", "REACQUIRED")
+                    and display_center is not None
+                ):
+                    movement_time = time.monotonic()
+                    delta_time = movement_time - previous_move_time
+                    delta_time = min(delta_time, 0.05)
+
+                    move_cursor_towards(
+                        mouse_controller,
+                        display_center,
+                        delta_time
+                    )
+
+                    previous_move_time = movement_time
+                else:
+                    previous_move_time = time.monotonic()
 
                 # ------------------------------
                 # CURSOR INFORMATION
@@ -517,12 +684,12 @@ def main():
                 local_cursor_x = cursor_x - monitor["left"]
                 local_cursor_y = cursor_y - monitor["top"]
 
-                # Draw cursor if inside captured monitor
+                draw_motion_trail(preview, trail, monitor)
+
                 if (
                     0 <= local_cursor_x < monitor["width"]
                     and 0 <= local_cursor_y < monitor["height"]
                 ):
-
                     cv2.circle(
                         preview,
                         (local_cursor_x, local_cursor_y),
@@ -532,21 +699,15 @@ def main():
                     )
 
                 if display_center is not None:
-
                     center_x, center_y = display_center
-
                     local_x = center_x - monitor["left"]
                     local_y = center_y - monitor["top"]
 
-                    if status == "TRACKING":
-
+                    if status in ("TRACKING", "REACQUIRED"):
                         target_colour = (0, 255, 0)
-
                     else:
-
                         target_colour = (0, 165, 255)
 
-                    # Draw target
                     cv2.circle(
                         preview,
                         (local_x, local_y),
@@ -565,12 +726,10 @@ def main():
                         2
                     )
 
-                    # Draw cursor-target line
                     if (
                         0 <= local_cursor_x < monitor["width"]
                         and 0 <= local_cursor_y < monitor["height"]
                     ):
-
                         cv2.line(
                             preview,
                             (local_cursor_x, local_cursor_y),
@@ -583,10 +742,34 @@ def main():
                 # STATUS INFORMATION
                 # ------------------------------
 
+                movement_status = (
+                    "ENABLED"
+                    if cursor_control["enabled"]
+                    else "DISABLED"
+                )
+
+                speed_text = (
+                    f"SPEED: {speed:.1f} px/s"
+                    if speed is not None
+                    else "SPEED: N/A"
+                )
+
+                direction_text = (
+                    f"DIRECTION: {direction}"
+                    if direction is not None
+                    else "DIRECTION: N/A"
+                )
+
+                acceleration_text = (
+                    f"ACCELERATION: {acceleration:+.1f} px/s^2"
+                    if acceleration is not None
+                    else "ACCELERATION: N/A"
+                )
+
                 cv2.putText(
                     preview,
                     f"STATUS: {status}",
-                    (20, monitor["height"] - 90),
+                    (20, monitor["height"] - 210),
                     cv2.FONT_HERSHEY_SIMPLEX,
                     0.7,
                     (255, 255, 255),
@@ -595,7 +778,47 @@ def main():
 
                 cv2.putText(
                     preview,
-                    f"RGB: {target_rgb}",
+                    f"CURSOR CONTROL: {movement_status}",
+                    (20, monitor["height"] - 180),
+                    cv2.FONT_HERSHEY_SIMPLEX,
+                    0.6,
+                    (0, 255, 0) if cursor_control["enabled"] else (255, 255, 255),
+                    2
+                )
+
+                cv2.putText(
+                    preview,
+                    speed_text,
+                    (20, monitor["height"] - 150),
+                    cv2.FONT_HERSHEY_SIMPLEX,
+                    0.6,
+                    (255, 255, 255),
+                    2
+                )
+
+                cv2.putText(
+                    preview,
+                    direction_text,
+                    (20, monitor["height"] - 120),
+                    cv2.FONT_HERSHEY_SIMPLEX,
+                    0.6,
+                    (255, 255, 255),
+                    2
+                )
+
+                cv2.putText(
+                    preview,
+                    acceleration_text,
+                    (20, monitor["height"] - 90),
+                    cv2.FONT_HERSHEY_SIMPLEX,
+                    0.6,
+                    (255, 255, 255),
+                    2
+                )
+
+                cv2.putText(
+                    preview,
+                    f"TRAIL POINTS: {len(trail)}",
                     (20, monitor["height"] - 60),
                     cv2.FONT_HERSHEY_SIMPLEX,
                     0.6,
@@ -603,13 +826,11 @@ def main():
                     2
                 )
 
-                if distance is not None:
-
-                    distance_text = f"DISTANCE: {distance:.1f}px"
-
-                else:
-
-                    distance_text = "DISTANCE: N/A"
+                distance_text = (
+                    f"DISTANCE: {distance:.1f}px"
+                    if distance is not None
+                    else "DISTANCE: N/A"
+                )
 
                 cv2.putText(
                     preview,
@@ -622,40 +843,34 @@ def main():
                 )
 
                 # Mask preview region to prevent feedback
-                preview[
-                    mask_y1:mask_y2,
-                    mask_x1:mask_x2
-                ] = (30, 30, 30)
+                preview[mask_y1:mask_y2, mask_x1:mask_x2] = (30, 30, 30)
 
-                cv2.imshow(
-                    PREVIEW_NAME,
-                    preview
-                )
+                cv2.imshow(PREVIEW_NAME, preview)
 
                 # ------------------------------
                 # TERMINAL OUTPUT
                 # ------------------------------
 
-                if distance is not None:
+                speed_output = (
+                    f"{speed:.1f}px/s"
+                    if speed is not None
+                    else "N/A"
+                )
 
-                    print(
-                        f"\rStatus: {status} "
-                        f"| Cursor: ({cursor_x}, {cursor_y}) "
-                        f"| Target: {display_center} "
-                        f"| Distance: {distance:.1f}px "
-                        f"| Area: {int(target_area)}       ",
-                        end="",
-                        flush=True
-                    )
+                acceleration_output = (
+                    f"{acceleration:+.1f}px/s^2"
+                    if acceleration is not None
+                    else "N/A"
+                )
 
-                else:
-
-                    print(
-                        f"\rStatus: {status} "
-                        f"| Cursor: ({cursor_x}, {cursor_y})       ",
-                        end="",
-                        flush=True
-                    )
+                print(
+                    f"\rStatus: {status} "
+                    f"| Speed: {speed_output} "
+                    f"| Direction: {direction or 'N/A'} "
+                    f"| Acceleration: {acceleration_output}       ",
+                    end="",
+                    flush=True
+                )
 
                 # ------------------------------
                 # KEYBOARD CONTROLS
@@ -666,17 +881,14 @@ def main():
                 if key == ord("q"):
                     break
 
-                time.sleep(0.03)
+                time.sleep(0.01)
 
         except KeyboardInterrupt:
-
             print("\nStopping Colour Bot...")
-
         finally:
-
+            cursor_control["enabled"] = False
             hotkeys.stop()
             cv2.destroyAllWindows()
-
             print("\nColour Bot stopped.")
 
 
