@@ -36,6 +36,11 @@ SPEED_SMOOTHING = 0.35
 STATIONARY_THRESHOLD = 10
 MAX_MOTION_INTERVAL = 0.25
 
+# Predictive tracking
+PREDICTION_HORIZON = 0.15
+MAX_PREDICTION_DISTANCE = 120
+PREDICTION_VISUAL_SCALE = 2.5  # Enlarges the preview offset only; does not change the actual estimate.
+
 PREVIEW_NAME = "Colour Bot - Live Tracking"
 PREVIEW_X = 20
 PREVIEW_Y = 20
@@ -320,6 +325,30 @@ def calculate_motion(current, previous, delta_time, previous_speed):
     return speed, direction, acceleration, speed
 
 
+def predict_position(current, previous, delta_time):
+    """Estimate a short distance ahead using recent position and velocity."""
+    if previous is None or delta_time <= 0 or delta_time > MAX_MOTION_INTERVAL:
+        return None
+
+    velocity_x = (current[0] - previous[0]) / delta_time
+    velocity_y = (current[1] - previous[1]) / delta_time
+
+    predicted_dx = velocity_x * PREDICTION_HORIZON
+    predicted_dy = velocity_y * PREDICTION_HORIZON
+
+    # Limit the prediction offset so noisy measurements cannot send it far away.
+    prediction_distance = math.hypot(predicted_dx, predicted_dy)
+    if prediction_distance > MAX_PREDICTION_DISTANCE:
+        scale = MAX_PREDICTION_DISTANCE / prediction_distance
+        predicted_dx *= scale
+        predicted_dy *= scale
+
+    return (
+        round(current[0] + predicted_dx),
+        round(current[1] + predicted_dy)
+    )
+
+
 # ==========================================
 # MOTION TRAIL
 # ==========================================
@@ -410,6 +439,7 @@ def main():
         speed = None
         direction = None
         acceleration = None
+        predicted_center = None
 
         # ======================================
         # KEYBOARD CONTROLS
@@ -494,6 +524,7 @@ def main():
                         speed = None
                         direction = None
                         acceleration = None
+                        predicted_center = None
 
                         print(f"\nNew target: {target_rgb}")
 
@@ -566,6 +597,7 @@ def main():
                         speed = None
                         direction = None
                         acceleration = None
+                        predicted_center = None
                     else:
                         previous_center = smooth_position(
                             new_center,
@@ -595,11 +627,18 @@ def main():
                                     previous_speed
                                 )
                             )
+
+                            predicted_center = predict_position(
+                                display_center,
+                                motion_previous_center,
+                                motion_dt
+                            )
                         else:
                             speed = None
                             direction = None
                             acceleration = None
                             previous_speed = None
+                            predicted_center = None
 
                         motion_previous_center = display_center
                         motion_previous_time = current_time
@@ -620,6 +659,7 @@ def main():
                     speed = None
                     direction = None
                     acceleration = None
+                    predicted_center = None
 
                 else:
                     previous_center = None
@@ -634,6 +674,7 @@ def main():
                     speed = None
                     direction = None
                     acceleration = None
+                    predicted_center = None
 
                     status = "SEARCHING"
 
@@ -735,6 +776,55 @@ def main():
                             (local_cursor_x, local_cursor_y),
                             (local_x, local_y),
                             (0, 255, 255),
+                            2
+                        )
+
+                # Show an exaggerated visual offset for presentation.
+                # The underlying prediction remains unchanged.
+                if predicted_center is not None and display_center is not None:
+                    prediction_dx = predicted_center[0] - display_center[0]
+                    prediction_dy = predicted_center[1] - display_center[1]
+
+                    predicted_x = round(
+                        local_x + prediction_dx * PREDICTION_VISUAL_SCALE
+                    )
+                    predicted_y = round(
+                        local_y + prediction_dy * PREDICTION_VISUAL_SCALE
+                    )
+
+                    if (
+                        0 <= predicted_x < monitor["width"]
+                        and 0 <= predicted_y < monitor["height"]
+                    ):
+                        cv2.line(
+                            preview,
+                            (local_x, local_y),
+                            (predicted_x, predicted_y),
+                            (255, 255, 0),
+                            2
+                        )
+                        cv2.circle(
+                            preview,
+                            (predicted_x, predicted_y),
+                            9,
+                            (255, 255, 0),
+                            2
+                        )
+                        cv2.drawMarker(
+                            preview,
+                            (predicted_x, predicted_y),
+                            (255, 255, 0),
+                            cv2.MARKER_CROSS,
+                            18,
+                            2
+                        )
+                        cv2.putText(
+                            preview,
+                            "PREDICTED",
+                            (predicted_x + 12, predicted_y - 10),
+                            cv2.FONT_HERSHEY_SIMPLEX,
+                            0.5,
+                            (255, 255, 0),
                             2
                         )
 
