@@ -8,7 +8,8 @@ from models.rules import (
     Effect,
     Comparison,
     EffectOperation,
-    Transformation
+    Transformation,
+    ReversalStrategy
 )
 
 
@@ -50,7 +51,7 @@ ignis = Character(
             effects=[
                 Effect(
                     "self", "power",
-                    EffectOperation.ADD, 35
+                    EffectOperation.ADD, 30
                 ),
                 Effect(
                     "self", "speed",
@@ -58,7 +59,7 @@ ignis = Character(
                 )
             ],
             energy_cost=25,
-            reversible=True
+            reversible=ReversalStrategy.SNAPSHOT
         )
     ]
 )

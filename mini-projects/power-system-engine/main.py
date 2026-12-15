@@ -1,6 +1,7 @@
 
 from data.example_world import WORLD_CHARACTERS, WORLD_RULES
 from engine.evaluator import execute_rule, EvaluationError
+from engine.transformations import TransformationEngine
 
 
 def validate_world(characters, rules):
@@ -24,6 +25,14 @@ def validate_world(characters, rules):
         errors.append("Duplicate rule IDs detected.")
 
     return errors
+
+
+def get_value(character, attribute_name):
+    """Retrieve an attribute value for display."""
+    for attribute in character.attributes:
+        if attribute.name == attribute_name:
+            return attribute.value
+    return None
 
 
 def display_world(characters, rules):
@@ -69,6 +78,60 @@ def display_world(characters, rules):
     print("=" * 50)
 
 
+def display_result(result):
+    """Display a transformation execution result."""
+    status = "SUCCESS" if result.success else "NOT ACTIVATED"
+
+    print(f"\n[{status}] {result.transformation_name}")
+    print(f"  {result.reason}")
+
+    for change in result.changes:
+        print(f"  {change}")
+
+
+def run_transformation_demo(character):
+    """Demonstrate transformation activation and reversal."""
+    if not character.transformations:
+        return
+
+    engine = TransformationEngine()
+    transformation = character.transformations[0]
+
+    print("\nTRANSFORMATION DEMONSTRATION")
+    print("=" * 50)
+
+    print(f"\nCharacter: {character.name}")
+    print("Initial state:")
+    print(f"  Power: {get_value(character, 'power')}")
+    print(f"  Speed: {get_value(character, 'speed')}")
+    print(f"  Energy: {get_value(character, 'energy')}")
+
+    try:
+        activation = engine.activate(character, transformation)
+        display_result(activation)
+
+        if not activation.success:
+            return
+
+        print("\nTransformed state:")
+        print(f"  Power: {get_value(character, 'power')}")
+        print(f"  Speed: {get_value(character, 'speed')}")
+        print(f"  Energy: {get_value(character, 'energy')}")
+
+        reversal = engine.revert(character)
+        display_result(reversal)
+
+        print("\nReverted state:")
+        print(f"  Power: {get_value(character, 'power')}")
+        print(f"  Speed: {get_value(character, 'speed')}")
+        print(f"  Energy: {get_value(character, 'energy')}")
+
+    except EvaluationError as error:
+        print(f"\n[ERROR] {error}")
+
+    print("\n" + "=" * 50)
+
+
 def run_world_rules(characters, rules):
     """Execute every global rule against every character."""
     print("\nRULE EXECUTION")
@@ -98,4 +161,5 @@ def run_world_rules(characters, rules):
 
 if __name__ == "__main__":
     display_world(WORLD_CHARACTERS, WORLD_RULES)
+    run_transformation_demo(WORLD_CHARACTERS[0])
     run_world_rules(WORLD_CHARACTERS, WORLD_RULES)

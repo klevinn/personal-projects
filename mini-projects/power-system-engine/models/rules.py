@@ -19,6 +19,11 @@ class EffectOperation(Enum):
     MULTIPLY = "multiply"
 
 
+class ReversalStrategy(Enum):
+    SNAPSHOT = "snapshot"
+    REVERSE_EFFECTS = "reverse_effects"
+
+
 @dataclass
 class Condition:
     subject: str
@@ -66,10 +71,15 @@ class Transformation:
     activation_conditions: list[Condition] = field(default_factory=list)
     effects: list[Effect] = field(default_factory=list)
     energy_cost: float = 0
-    reversible: bool = False
+    reversible: ReversalStrategy | None = ReversalStrategy.SNAPSHOT
+    energy_attribute: str = "energy"
 
     def __post_init__(self):
         if not self.id.strip() or not self.name.strip():
             raise ValueError("Transformation ID and name cannot be empty.")
+
         if self.energy_cost < 0:
             raise ValueError("Energy cost cannot be negative.")
+
+        if not self.energy_attribute.strip():
+            raise ValueError("Energy attribute cannot be empty.")
