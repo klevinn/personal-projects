@@ -1,11 +1,23 @@
 
-from data.example_world import WORLD_CHARACTERS, WORLD_RULES
+from data.example_world import (
+    WORLD_CHARACTERS,
+    WORLD_RULES,
+    WORLD_FACTS,
+    WORLD_INFERENCE_RULES
+)
+
 from engine.evaluator import execute_rule, EvaluationError
 from engine.transformations import TransformationEngine
+from engine.inference import InferenceEngine
+from engine.reasoning import ReasoningTrace
 
 
-def validate_world(characters, rules):
-    """Check basic world-level identifiers."""
+# ==========================================
+# WORLD VALIDATION
+# ==========================================
+
+def validate_world(characters, rules, inference_rules=()):
+    """Check world-level identifiers."""
     errors = []
 
     character_ids = [character.id for character in characters]
@@ -22,10 +34,18 @@ def validate_world(characters, rules):
 
     rule_ids = [rule.id for rule in rules]
     if len(rule_ids) != len(set(rule_ids)):
-        errors.append("Duplicate rule IDs detected.")
+        errors.append("Duplicate world rule IDs detected.")
+
+    inference_ids = [rule.id for rule in inference_rules]
+    if len(inference_ids) != len(set(inference_ids)):
+        errors.append("Duplicate inference rule IDs detected.")
 
     return errors
 
+
+# ==========================================
+# DISPLAY HELPERS
+# ==========================================
 
 def get_value(character, attribute_name):
     """Retrieve an attribute value for display."""
@@ -35,15 +55,21 @@ def get_value(character, attribute_name):
     return None
 
 
-def display_world(characters, rules):
+def format_fact(fact):
+    """Format a fact for terminal output."""
+    arguments = ", ".join(fact.arguments)
+    return f"{fact.predicate}({arguments})"
+
+
+def display_world(characters, rules, inference_rules, facts):
     """Display the fictional world's current data."""
-    print("=" * 50)
-    print("       FICTIONAL POWER SYSTEM ENGINE")
-    print("=" * 50)
+    print("=" * 55)
+    print("          FICTIONAL POWER SYSTEM ENGINE")
+    print("=" * 55)
 
     for character in characters:
         print(f"\nCHARACTER: {character.name}")
-        print("-" * 30)
+        print("-" * 35)
 
         print("Attributes:")
         for attribute in character.attributes:
@@ -62,23 +88,32 @@ def display_world(characters, rules):
             print(f"  - {transformation.name}")
             print(f"      Energy cost: {transformation.energy_cost}")
 
-    print("\n" + "=" * 50)
+    print("\n" + "=" * 55)
     print(f"TOTAL CHARACTERS: {len(characters)}")
-    print(f"TOTAL RULES: {len(rules)}")
+    print(f"TOTAL WORLD RULES: {len(rules)}")
+    print(f"TOTAL INFERENCE RULES: {len(inference_rules)}")
+    print(f"TOTAL INITIAL FACTS: {len(facts)}")
 
-    errors = validate_world(characters, rules)
+    errors = validate_world(characters, rules, inference_rules)
 
     print("\nWORLD VALIDATION:")
+
     if errors:
         for error in errors:
             print(f"  [ERROR] {error}")
     else:
         print("  [SUCCESS] No duplicate identifiers detected.")
 
-    print("=" * 50)
+    print("=" * 55)
+
+    return not errors
 
 
-def display_result(result):
+# ==========================================
+# TRANSFORMATION SYSTEM
+# ==========================================
+
+def display_transformation_result(result):
     """Display a transformation execution result."""
     status = "SUCCESS" if result.success else "NOT ACTIVATED"
 
@@ -98,7 +133,7 @@ def run_transformation_demo(character):
     transformation = character.transformations[0]
 
     print("\nTRANSFORMATION DEMONSTRATION")
-    print("=" * 50)
+    print("=" * 55)
 
     print(f"\nCharacter: {character.name}")
     print("Initial state:")
@@ -108,7 +143,7 @@ def run_transformation_demo(character):
 
     try:
         activation = engine.activate(character, transformation)
-        display_result(activation)
+        display_transformation_result(activation)
 
         if not activation.success:
             return
@@ -119,7 +154,7 @@ def run_transformation_demo(character):
         print(f"  Energy: {get_value(character, 'energy')}")
 
         reversal = engine.revert(character)
-        display_result(reversal)
+        display_transformation_result(reversal)
 
         print("\nReverted state:")
         print(f"  Power: {get_value(character, 'power')}")
@@ -129,13 +164,17 @@ def run_transformation_demo(character):
     except EvaluationError as error:
         print(f"\n[ERROR] {error}")
 
-    print("\n" + "=" * 50)
+    print("\n" + "=" * 55)
 
+
+# ==========================================
+# WORLD RULE EVALUATION
+# ==========================================
 
 def run_world_rules(characters, rules):
     """Execute every global rule against every character."""
-    print("\nRULE EXECUTION")
-    print("=" * 50)
+    print("\nWORLD RULE EXECUTION")
+    print("=" * 55)
 
     for rule in rules:
         print(f"\nRULE: {rule.name}")
@@ -147,6 +186,7 @@ def run_world_rules(characters, rules):
 
                 if result.activated:
                     print(f"\n  [ACTIVATED] {character.name}")
+
                     for change in result.changes:
                         print(f"    {change}")
                 else:
@@ -156,10 +196,119 @@ def run_world_rules(characters, rules):
             except EvaluationError as error:
                 print(f"\n  [ERROR] {character.name}: {error}")
 
-    print("\n" + "=" * 50)
+    print("\n" + "=" * 55)
+
+
+# ==========================================
+# LOGICAL INFERENCE SYSTEM
+# ==========================================
+
+def run_inference_demo(facts, rules):
+    """Run forward chaining and display reasoning reports."""
+    print("\nLOGICAL INFERENCE")
+    print("=" * 55)
+
+    print("\nINITIAL KNOWLEDGE:")
+
+    for fact in facts:
+        print(f"  {format_fact(fact)}")
+
+    print("\nExecuting inference rules...")
+
+    try:
+        engine = InferenceEngine()
+        result = engine.run(facts, rules)
+
+    except (TypeError, ValueError) as error:
+        print(f"\n[INFERENCE ERROR] {error}")
+        return None
+
+    print("\nINFERENCE SUMMARY")
+    print("-" * 35)
+    print(f"Initial facts: {len(facts)}")
+    print(f"Total known facts: {len(result.facts)}")
+    print(f"Newly derived facts: {len(result.derived_facts)}")
+    print(f"Derivations recorded: {len(result.derivations)}")
+    print(f"Inference iterations: {result.iterations}")
+
+    print("\nDERIVED CONCLUSIONS:")
+
+    if not result.derived_facts:
+        print("  No new conclusions were derived.")
+        return result
+
+    for fact in result.derived_facts:
+        print(f"  [DERIVED] {format_fact(fact)}")
+
+    # Identify conclusions that are not used as premises by
+    # another derivation. These are the terminal conclusions.
+    used_as_premises = {
+        premise
+        for derivation in result.derivations
+        for premise in derivation.premises
+    }
+
+    terminal_conclusions = [
+        fact
+        for fact in result.derived_facts
+        if fact not in used_as_premises
+    ]
+
+    if not terminal_conclusions:
+        terminal_conclusions = list(result.derived_facts)
+
+    print("\nREASONING REPORTS")
+    print("=" * 55)
+
+    trace = ReasoningTrace(result)
+
+    for conclusion in terminal_conclusions:
+        print(trace.format_report(conclusion))
+
+    print("\n" + "=" * 55)
+
+    return result
+
+
+# ==========================================
+# MAIN EXECUTION
+# ==========================================
+
+def main():
+    """Run the complete fictional power system demonstration."""
+
+    valid_world = display_world(
+        WORLD_CHARACTERS,
+        WORLD_RULES,
+        WORLD_INFERENCE_RULES,
+        WORLD_FACTS
+    )
+
+    if not valid_world:
+        print("\nExecution stopped because world validation failed.")
+        return
+
+    # 1. Demonstrate transformations.
+    run_transformation_demo(WORLD_CHARACTERS[0])
+
+    # 2. Execute numerical world rules.
+    run_world_rules(WORLD_CHARACTERS, WORLD_RULES)
+
+    # 3. Execute logical inference.
+    inference_result = run_inference_demo(
+        WORLD_FACTS,
+        WORLD_INFERENCE_RULES
+    )
+
+    print("\n" + "=" * 55)
+
+    if inference_result is not None:
+        print("EXECUTION COMPLETE")
+    else:
+        print("EXECUTION COMPLETED WITH INFERENCE ERRORS")
+
+    print("=" * 55)
 
 
 if __name__ == "__main__":
-    display_world(WORLD_CHARACTERS, WORLD_RULES)
-    run_transformation_demo(WORLD_CHARACTERS[0])
-    run_world_rules(WORLD_CHARACTERS, WORLD_RULES)
+    main()

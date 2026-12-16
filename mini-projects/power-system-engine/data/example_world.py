@@ -11,7 +11,14 @@ from models.rules import (
     Transformation,
     ReversalStrategy
 )
+from models.facts import Fact
+from models.inference import InferenceRule
+from models.facts import FactPattern, FactTemplate
 
+
+# ==========================================
+# CHARACTERS
+# ==========================================
 
 ignis = Character(
     id="char_001",
@@ -127,6 +134,10 @@ volt = Character(
 WORLD_CHARACTERS = [ignis, glacia, volt]
 
 
+# ==========================================
+# WORLD RULES
+# ==========================================
+
 WORLD_RULES = [
     Rule(
         id="rule_001",
@@ -144,5 +155,82 @@ WORLD_RULES = [
                 EffectOperation.ADD, 5
             )
         ]
+    )
+]
+
+
+# ==========================================
+# INITIAL WORLD FACTS
+# ==========================================
+
+# These are explicitly supplied facts.
+# They are not automatically extracted from ability descriptions.
+
+WORLD_FACTS = [
+    Fact(
+        "can_generate",
+        ("Ignis", "fire")
+    ),
+    Fact(
+        "can_create",
+        ("Glacia", "ordinary_ice")
+    ),
+    Fact(
+        "melts",
+        ("fire", "ordinary_ice")
+    )
+]
+
+
+# ==========================================
+# INFERENCE RULES
+# ==========================================
+
+WORLD_INFERENCE_RULES = [
+    InferenceRule(
+        id="inference_001",
+        name="Fire Against Ice",
+        description=(
+            "A character who generates fire has a potential "
+            "elemental interaction advantage against a character "
+            "who creates ordinary ice, when fire melts that ice."
+        ),
+        premises=(
+            FactPattern(
+                "can_generate",
+                ("?attacker", "fire")
+            ),
+            FactPattern(
+                "can_create",
+                ("?defender", "ordinary_ice")
+            ),
+            FactPattern(
+                "melts",
+                ("fire", "ordinary_ice")
+            )
+        ),
+        conclusion=FactTemplate(
+            "elemental_counter",
+            ("?attacker", "?defender", "fire", "ordinary_ice")
+        )
+    ),
+
+    InferenceRule(
+        id="inference_002",
+        name="Recognise Elemental Interaction",
+        description=(
+            "An established elemental counter relationship "
+            "indicates a potential matchup interaction advantage."
+        ),
+        premises=(
+            FactPattern(
+                "elemental_counter",
+                ("?attacker", "?defender", "?element", "?material")
+            ),
+        ),
+        conclusion=FactTemplate(
+            "potential_interaction_advantage",
+            ("?attacker", "?defender", "?element", "?material")
+        )
     )
 ]
