@@ -14,6 +14,7 @@ from models.rules import (
 from models.facts import Fact
 from models.inference import InferenceRule
 from models.facts import FactPattern, FactTemplate
+from models.constraints import WorldConstraint
 
 
 # ==========================================
@@ -233,4 +234,22 @@ WORLD_INFERENCE_RULES = [
             ("?attacker", "?defender", "?element", "?material")
         )
     )
+]
+
+
+# ==========================================
+# DECLARED WORLD CONSTRAINTS
+# ==========================================
+
+# These relationships are explicit world rules, not assumptions made by
+# the analyzer. A character's current energy cannot exceed its capacity.
+WORLD_CONSTRAINTS = [
+    WorldConstraint(
+        character_id=character.id,
+        attribute="energy",
+        operator=Comparison.LESS_EQUAL,
+        other_attribute="energy_capacity",
+        description=f"{character.name}'s current energy cannot exceed energy capacity."
+    )
+    for character in WORLD_CHARACTERS
 ]

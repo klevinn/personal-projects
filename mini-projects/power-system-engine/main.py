@@ -3,13 +3,15 @@ from data.example_world import (
     WORLD_CHARACTERS,
     WORLD_RULES,
     WORLD_FACTS,
-    WORLD_INFERENCE_RULES
+    WORLD_INFERENCE_RULES,
+    WORLD_CONSTRAINTS
 )
 
 from engine.evaluator import execute_rule, EvaluationError
 from engine.transformations import TransformationEngine
 from engine.inference import InferenceEngine
 from engine.reasoning import ReasoningTrace
+from engine.analysis import ConsistencyAnalyzer
 
 
 # ==========================================
@@ -270,6 +272,65 @@ def run_inference_demo(facts, rules):
     return result
 
 
+
+# ==========================================
+# CONSISTENCY AND EXPLOIT ANALYSIS
+# ==========================================
+
+def run_consistency_analysis(characters, rules, facts, inference_rules, inference_result, constraints):
+    """Analyze the completed world and print evidence-backed findings."""
+    print("\nCONSISTENCY AND EXPLOIT ANALYSIS")
+    print("=" * 55)
+
+    analyzer = ConsistencyAnalyzer()
+    report = analyzer.analyze(
+        characters=characters,
+        rules=rules,
+        facts=facts,
+        inference_rules=inference_rules,
+        inference_result=inference_result,
+        constraints=constraints
+    )
+
+    print("\nANALYSIS SUMMARY")
+    print("-" * 35)
+    print(f"Characters checked: {report.characters_checked}")
+    print(f"Rules checked: {report.rules_checked}")
+    print(f"Facts checked: {report.facts_checked}")
+    print(f"Declared constraints checked: {report.constraints_checked}")
+    print(f"Errors: {len(report.errors)}")
+    print(f"Warnings: {len(report.warnings)}")
+    print(f"Informational findings: {len(report.info)}")
+
+    if not report.issues:
+        print("\n[NO FINDINGS] No issues were detected by the current analysis checks.")
+    else:
+        print("\nANALYSIS FINDINGS")
+        for issue in report.issues:
+            severity = issue.severity.value.upper()
+            print(f"\n[{severity}] {issue.title} ({issue.code})")
+            print(f"  {issue.description}")
+            for evidence in issue.evidence:
+                print(f"  Evidence: {evidence}")
+            if issue.recommendation:
+                print(f"  Recommendation: {issue.recommendation}")
+
+    if report.limitations:
+        print("\nANALYSIS LIMITATIONS")
+        for limitation in report.limitations:
+            print(f"  - {limitation}")
+
+    if report.is_consistent:
+        print("\n[RESULT] No definite consistency errors were found.")
+        if report.warnings:
+            print("         Warnings still require human review.")
+    else:
+        print("\n[RESULT] Definite consistency errors were found.")
+
+    print("\n" + "=" * 55)
+    return report
+
+
 # ==========================================
 # MAIN EXECUTION
 # ==========================================
@@ -300,9 +361,21 @@ def main():
         WORLD_INFERENCE_RULES
     )
 
+    # 4. Analyze the completed world after inference.
+    analysis_report = None
+    if inference_result is not None:
+        analysis_report = run_consistency_analysis(
+            WORLD_CHARACTERS,
+            WORLD_RULES,
+            WORLD_FACTS,
+            WORLD_INFERENCE_RULES,
+            inference_result,
+            WORLD_CONSTRAINTS
+        )
+
     print("\n" + "=" * 55)
 
-    if inference_result is not None:
+    if inference_result is not None and analysis_report is not None:
         print("EXECUTION COMPLETE")
     else:
         print("EXECUTION COMPLETED WITH INFERENCE ERRORS")
