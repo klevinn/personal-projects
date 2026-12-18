@@ -1,10 +1,12 @@
 
+from itertools import combinations
+
 from data.example_world import (
     WORLD_CHARACTERS,
     WORLD_RULES,
     WORLD_FACTS,
     WORLD_INFERENCE_RULES,
-    WORLD_CONSTRAINTS
+    WORLD_CONSTRAINTS,
 )
 
 from engine.evaluator import execute_rule, EvaluationError
@@ -12,6 +14,7 @@ from engine.transformations import TransformationEngine
 from engine.inference import InferenceEngine
 from engine.reasoning import ReasoningTrace
 from engine.analysis import ConsistencyAnalyzer
+from engine.matchup import MatchupAnalyzer
 
 
 # ==========================================
@@ -97,7 +100,6 @@ def display_world(characters, rules, inference_rules, facts):
     print(f"TOTAL INITIAL FACTS: {len(facts)}")
 
     errors = validate_world(characters, rules, inference_rules)
-
     print("\nWORLD VALIDATION:")
 
     if errors:
@@ -107,7 +109,6 @@ def display_world(characters, rules, inference_rules, facts):
         print("  [SUCCESS] No duplicate identifiers detected.")
 
     print("=" * 55)
-
     return not errors
 
 
@@ -118,7 +119,6 @@ def display_world(characters, rules, inference_rules, facts):
 def display_transformation_result(result):
     """Display a transformation execution result."""
     status = "SUCCESS" if result.success else "NOT ACTIVATED"
-
     print(f"\n[{status}] {result.transformation_name}")
     print(f"  {result.reason}")
 
@@ -136,7 +136,6 @@ def run_transformation_demo(character):
 
     print("\nTRANSFORMATION DEMONSTRATION")
     print("=" * 55)
-
     print(f"\nCharacter: {character.name}")
     print("Initial state:")
     print(f"  Power: {get_value(character, 'power')}")
@@ -188,7 +187,6 @@ def run_world_rules(characters, rules):
 
                 if result.activated:
                     print(f"\n  [ACTIVATED] {character.name}")
-
                     for change in result.changes:
                         print(f"    {change}")
                 else:
@@ -209,7 +207,6 @@ def run_inference_demo(facts, rules):
     """Run forward chaining and display reasoning reports."""
     print("\nLOGICAL INFERENCE")
     print("=" * 55)
-
     print("\nINITIAL KNOWLEDGE:")
 
     for fact in facts:
@@ -218,9 +215,7 @@ def run_inference_demo(facts, rules):
     print("\nExecuting inference rules...")
 
     try:
-        engine = InferenceEngine()
-        result = engine.run(facts, rules)
-
+        result = InferenceEngine().run(facts, rules)
     except (TypeError, ValueError) as error:
         print(f"\n[INFERENCE ERROR] {error}")
         return None
@@ -232,7 +227,6 @@ def run_inference_demo(facts, rules):
     print(f"Newly derived facts: {len(result.derived_facts)}")
     print(f"Derivations recorded: {len(result.derivations)}")
     print(f"Inference iterations: {result.iterations}")
-
     print("\nDERIVED CONCLUSIONS:")
 
     if not result.derived_facts:
@@ -242,8 +236,6 @@ def run_inference_demo(facts, rules):
     for fact in result.derived_facts:
         print(f"  [DERIVED] {format_fact(fact)}")
 
-    # Identify conclusions that are not used as premises by
-    # another derivation. These are the terminal conclusions.
     used_as_premises = {
         premise
         for derivation in result.derivations
@@ -251,8 +243,7 @@ def run_inference_demo(facts, rules):
     }
 
     terminal_conclusions = [
-        fact
-        for fact in result.derived_facts
+        fact for fact in result.derived_facts
         if fact not in used_as_premises
     ]
 
@@ -268,28 +259,27 @@ def run_inference_demo(facts, rules):
         print(trace.format_report(conclusion))
 
     print("\n" + "=" * 55)
-
     return result
-
 
 
 # ==========================================
 # CONSISTENCY AND EXPLOIT ANALYSIS
 # ==========================================
 
-def run_consistency_analysis(characters, rules, facts, inference_rules, inference_result, constraints):
+def run_consistency_analysis(
+    characters, rules, facts, inference_rules, inference_result, constraints
+):
     """Analyze the completed world and print evidence-backed findings."""
     print("\nCONSISTENCY AND EXPLOIT ANALYSIS")
     print("=" * 55)
 
-    analyzer = ConsistencyAnalyzer()
-    report = analyzer.analyze(
+    report = ConsistencyAnalyzer().analyze(
         characters=characters,
         rules=rules,
         facts=facts,
         inference_rules=inference_rules,
         inference_result=inference_result,
-        constraints=constraints
+        constraints=constraints,
     )
 
     print("\nANALYSIS SUMMARY")
@@ -310,8 +300,10 @@ def run_consistency_analysis(characters, rules, facts, inference_rules, inferenc
             severity = issue.severity.value.upper()
             print(f"\n[{severity}] {issue.title} ({issue.code})")
             print(f"  {issue.description}")
+
             for evidence in issue.evidence:
                 print(f"  Evidence: {evidence}")
+
             if issue.recommendation:
                 print(f"  Recommendation: {issue.recommendation}")
 
@@ -332,17 +324,46 @@ def run_consistency_analysis(characters, rules, facts, inference_rules, inferenc
 
 
 # ==========================================
+# MATCHUP ANALYSIS
+# ==========================================
+
+def run_matchup_analysis(characters, facts=(), inference_result=None):
+    """Analyze every unique character pairing in the current world."""
+    print("\nMATCHUP ANALYSIS")
+    print("=" * 55)
+
+    if len(characters) < 2:
+        print("At least two characters are required for matchup analysis.")
+        return []
+
+    analyzer = MatchupAnalyzer()
+    reports = []
+
+    for character_a, character_b in combinations(characters, 2):
+        report = analyzer.analyze(
+            character_a,
+            character_b,
+            facts=facts,
+            inference_result=inference_result,
+        )
+
+        print("\n" + report.format_report())
+        reports.append(report)
+
+    return reports
+
+
+# ==========================================
 # MAIN EXECUTION
 # ==========================================
 
 def main():
     """Run the complete fictional power system demonstration."""
-
     valid_world = display_world(
         WORLD_CHARACTERS,
         WORLD_RULES,
         WORLD_INFERENCE_RULES,
-        WORLD_FACTS
+        WORLD_FACTS,
     )
 
     if not valid_world:
@@ -361,8 +382,9 @@ def main():
         WORLD_INFERENCE_RULES
     )
 
-    # 4. Analyze the completed world after inference.
+    # 4. Analyze consistency after inference.
     analysis_report = None
+
     if inference_result is not None:
         analysis_report = run_consistency_analysis(
             WORLD_CHARACTERS,
@@ -370,7 +392,14 @@ def main():
             WORLD_FACTS,
             WORLD_INFERENCE_RULES,
             inference_result,
-            WORLD_CONSTRAINTS
+            WORLD_CONSTRAINTS,
+        )
+
+        # 5. Compare every pair using the completed inference result.
+        run_matchup_analysis(
+            WORLD_CHARACTERS,
+            facts=WORLD_FACTS,
+            inference_result=inference_result,
         )
 
     print("\n" + "=" * 55)
