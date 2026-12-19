@@ -1,4 +1,3 @@
-
 from itertools import combinations
 
 from data.example_world import (
@@ -15,6 +14,8 @@ from engine.inference import InferenceEngine
 from engine.reasoning import ReasoningTrace
 from engine.analysis import ConsistencyAnalyzer
 from engine.matchup import MatchupAnalyzer
+from models.scenario import ScenarioStep, ScenarioBranch, ScenarioPlan
+from engine.scenario import ScenarioEngine
 
 
 # ==========================================
@@ -354,6 +355,49 @@ def run_matchup_analysis(characters, facts=(), inference_result=None):
 
 
 # ==========================================
+# ADVANCED SCENARIO REASONING
+# ==========================================
+
+def run_scenario_demo(characters, rules, constraints):
+    """Demonstrate sequential state changes and alternative branches."""
+    print("\nADVANCED SCENARIO REASONING")
+    print("=" * 55)
+
+    if not characters or not rules:
+        print("Scenario demonstration skipped: characters or rules are missing.")
+        return None
+
+    actor = characters[0]
+    rule = rules[0]
+
+    plan = ScenarioPlan(
+        id="demo_scenario",
+        name="Sequential Amplification Paths",
+        branches=(
+            ScenarioBranch(
+                id="single",
+                name="Single activation",
+                steps=(
+                    ScenarioStep("single_1", actor.id, rule),
+                ),
+            ),
+            ScenarioBranch(
+                id="chain",
+                name="Repeated sequential activation",
+                steps=(
+                    ScenarioStep("chain_1", actor.id, rule),
+                    ScenarioStep("chain_2", actor.id, rule),
+                ),
+            ),
+        ),
+    )
+
+    report = ScenarioEngine().simulate(plan, characters, constraints)
+    print(report.format_report())
+    return report
+
+
+# ==========================================
 # MAIN EXECUTION
 # ==========================================
 
@@ -400,6 +444,13 @@ def main():
             WORLD_CHARACTERS,
             facts=WORLD_FACTS,
             inference_result=inference_result,
+        )
+
+        # 6. Explore sequential state changes and alternative paths.
+        run_scenario_demo(
+            WORLD_CHARACTERS,
+            WORLD_RULES,
+            WORLD_CONSTRAINTS,
         )
 
     print("\n" + "=" * 55)
