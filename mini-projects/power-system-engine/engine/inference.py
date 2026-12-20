@@ -1,4 +1,3 @@
-
 from dataclasses import dataclass
 from itertools import product
 from typing import Iterator
@@ -12,10 +11,11 @@ class InferenceError(Exception):
 
 
 class KnowledgeBase:
-    """Stores facts and tracks conflicting assertions."""
+    """Stores facts with predicate indexing and conflict-aware lookups."""
 
     def __init__(self, facts=()):
         self._facts = {}
+        self._by_predicate = {}
 
         for fact in facts:
             self.add_fact(fact)
@@ -25,7 +25,7 @@ class KnowledgeBase:
         return fact.predicate, fact.arguments
 
     def add_fact(self, fact: Fact) -> bool:
-        """Add a fact. Return False if the assertion already exists."""
+        """Add an assertion and index its key by predicate."""
         if not isinstance(fact, Fact):
             raise TypeError("Knowledge base only accepts Fact instances")
 
@@ -35,11 +35,14 @@ class KnowledgeBase:
         if fact.truth_value in assertions:
             return False
 
+        if not assertions:
+            self._by_predicate.setdefault(fact.predicate, []).append(key)
+
         assertions[fact.truth_value] = fact
         return True
 
     def get_facts(self) -> tuple[Fact, ...]:
-        """Return all stored assertions."""
+        """Return all stored assertions in insertion order."""
         return tuple(
             fact
             for assertions in self._facts.values()
@@ -49,24 +52,22 @@ class KnowledgeBase:
     def is_conflicted(self, predicate: str, arguments: tuple[str, ...]) -> bool:
         """Check whether TRUE and FALSE assertions coexist."""
         assertions = self._facts.get((predicate, tuple(arguments)), {})
-
         return (
             TruthValue.TRUE in assertions
             and TruthValue.FALSE in assertions
         )
 
     def find(self, pattern: FactPattern) -> tuple[Fact, ...]:
-        """Find unconflicted TRUE facts matching a pattern."""
+        """Find unconflicted TRUE facts using a predicate-specific index."""
         if not isinstance(pattern, FactPattern):
             raise TypeError("Expected a FactPattern")
 
         matches = []
 
-        for key, assertions in self._facts.items():
-            if TruthValue.TRUE not in assertions:
-                continue
+        for key in self._by_predicate.get(pattern.predicate, ()):
+            assertions = self._facts[key]
 
-            if TruthValue.FALSE in assertions:
+            if TruthValue.TRUE not in assertions or TruthValue.FALSE in assertions:
                 continue
 
             fact = assertions[TruthValue.TRUE]
@@ -140,7 +141,7 @@ class InferenceResult:
 
 
 class InferenceEngine:
-    """Applies inference rules using forward chaining."""
+    """Applies rules using forward chaining."""
 
     def _match_rule(
         self,
@@ -189,19 +190,15 @@ class InferenceEngine:
     @staticmethod
     def _build_dependencies(facts, initial_facts, derivations):
         """Build provenance while preserving alternative support paths."""
-
         initial_fact_set = set(initial_facts)
-
         derivations_by_conclusion = {}
         direct_dependencies = {}
 
         for derivation in derivations:
             conclusion = derivation.conclusion
-
             derivations_by_conclusion.setdefault(conclusion, []).append(
                 derivation
             )
-
             dependencies = direct_dependencies.setdefault(conclusion, [])
 
             for premise in derivation.premises:
@@ -253,6 +250,7 @@ class InferenceEngine:
                     derivation.conclusion.arguments
                 ) in conflicted_keys:
                     continue
+
                 premise_supports = [
                     root_supports.get(premise, [])
                     for premise in derivation.premises
@@ -266,8 +264,6 @@ class InferenceEngine:
                 conclusion = derivation.conclusion
                 existing_supports = root_supports.setdefault(conclusion, [])
 
-                # Every premise must be supported. Each combination represents
-                # one complete proof path through the rule.
                 for combination in product(*premise_supports):
                     combined = []
 
@@ -306,7 +302,6 @@ class InferenceEngine:
 
     def run(self, facts, rules) -> InferenceResult:
         """Apply rules repeatedly until no new facts can be derived."""
-
         facts = tuple(facts)
         rules = tuple(rules)
 
@@ -322,7 +317,6 @@ class InferenceEngine:
             raise ValueError("Inference rule IDs must be unique")
 
         knowledge_base = KnowledgeBase(facts)
-
         derivations = []
         seen_derivations = set()
         derived_facts = []
@@ -338,7 +332,6 @@ class InferenceEngine:
                     knowledge_base
                 ):
                     conclusion = rule.conclusion.instantiate(bindings)
-
                     derivation_key = (
                         rule.id,
                         matched_premises,
@@ -347,7 +340,6 @@ class InferenceEngine:
 
                     if derivation_key not in seen_derivations:
                         seen_derivations.add(derivation_key)
-
                         derivations.append(
                             Derivation(
                                 rule_id=rule.id,
@@ -366,7 +358,6 @@ class InferenceEngine:
                 break
 
         all_facts = knowledge_base.get_facts()
-
         dependencies = self._build_dependencies(
             all_facts,
             facts,
