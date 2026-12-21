@@ -48,6 +48,23 @@ class TestMatchupAnalyzer(unittest.TestCase):
             RelativeResult.CHARACTER_A_HIGHER
         )
 
+    def test_comparison_categories_are_separated(self):
+        report = self.analyzer.analyze(self.ignis, self.glacia)
+
+        self.assertEqual(
+            [item.attribute for item in report.combat_comparisons],
+            ["power"]
+        )
+        self.assertEqual(
+            [item.attribute for item in report.physical_comparisons],
+            ["range"]
+        )
+        self.assertEqual(
+            [item.attribute for item in report.resource_comparisons],
+            ["energy"]
+        )
+        self.assertEqual(report.other_comparisons, ())
+
     def test_only_combat_stats_become_statistical_edges(self):
         report = self.analyzer.analyze(self.ignis, self.glacia)
 
@@ -266,6 +283,46 @@ class TestMatchupAnalyzer(unittest.TestCase):
     def test_report_identifies_absence_of_interactions(self):
         report = self.analyzer.analyze(self.ignis, self.glacia)
         self.assertFalse(report.has_explicit_interactions)
+
+    def test_formatted_report_separates_attribute_categories(self):
+        report = self.analyzer.analyze(self.ignis, self.glacia)
+        output = report.format_report()
+
+        combat_section = output.split("STATISTICAL EDGES")[0]
+        physical_section = output.split(
+            "PHYSICAL ATTRIBUTE COMPARISONS"
+        )[1].split("RESOURCE COMPARISONS")[0]
+        resource_section = output.split(
+            "RESOURCE COMPARISONS"
+        )[1].split("OTHER ATTRIBUTE COMPARISONS")[0]
+
+        self.assertIn("power:", combat_section)
+        self.assertNotIn("energy:", combat_section)
+        self.assertNotIn("range:", combat_section)
+
+        self.assertIn("range:", physical_section)
+        self.assertNotIn("energy:", physical_section)
+
+        self.assertIn("energy:", resource_section)
+        self.assertNotIn("range:", resource_section)
+
+    def test_formatted_report_keeps_explicit_interactions_separate(self):
+        report = self.analyzer.analyze(
+            self.ignis,
+            self.glacia,
+            facts=[
+                Fact(
+                    "elemental_counter",
+                    ("Glacia", "Ignis", "ice", "fire")
+                )
+            ]
+        )
+
+        output = report.format_report()
+
+        self.assertIn("RESOURCE COMPARISONS", output)
+        self.assertIn("EXPLICIT ABILITY INTERACTIONS", output)
+        self.assertIn("Glacia -> Ignis: elemental_counter", output)
 
 
 if __name__ == "__main__":

@@ -1,5 +1,7 @@
+
 """Terminal entry point for the fictional power system engine."""
 
+from copy import deepcopy
 from itertools import combinations
 
 from data.example_world import (
@@ -296,9 +298,13 @@ def run_consolidated_report(
 
 
 def main():
-    """Run every subsystem and return the consolidated report."""
+    """Run every subsystem using an isolated working world."""
+
+    # Create a fresh world for this execution.
+    characters = deepcopy(WORLD_CHARACTERS)
+
     if not display_world(
-        WORLD_CHARACTERS,
+        characters,
         WORLD_RULES,
         WORLD_INFERENCE_RULES,
         WORLD_FACTS,
@@ -306,8 +312,12 @@ def main():
         print("Execution stopped because world validation failed.")
         return None
 
-    run_transformation_demo(WORLD_CHARACTERS[0])
-    run_world_rules(WORLD_CHARACTERS, WORLD_RULES)
+    # Transformation demonstration operates on a disposable character.
+    transformation_character = deepcopy(characters[0])
+    run_transformation_demo(transformation_character)
+
+    # World rules intentionally modify the working world.
+    run_world_rules(characters, WORLD_RULES)
 
     inference_result = run_inference(
         WORLD_FACTS,
@@ -320,7 +330,7 @@ def main():
 
     if inference_result is not None:
         consistency_report = run_consistency_analysis(
-            WORLD_CHARACTERS,
+            characters,
             WORLD_RULES,
             WORLD_FACTS,
             WORLD_INFERENCE_RULES,
@@ -329,19 +339,21 @@ def main():
         )
 
         matchup_reports = run_matchup_analysis(
-            WORLD_CHARACTERS,
+            characters,
             WORLD_FACTS,
             inference_result,
         )
 
+        # ScenarioEngine independently copies the starting state
+        # for every branch.
         scenario_report = run_scenario_demo(
-            WORLD_CHARACTERS,
+            characters,
             WORLD_RULES,
             WORLD_CONSTRAINTS,
         )
 
     system_report = run_consolidated_report(
-        WORLD_CHARACTERS,
+        characters,
         WORLD_RULES,
         inference_result,
         consistency_report,

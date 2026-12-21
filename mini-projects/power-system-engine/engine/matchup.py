@@ -51,12 +51,69 @@ class MatchupReport:
     limitations: tuple[str, ...]
 
     @property
+    def combat_comparisons(self):
+        return tuple(
+            item for item in self.comparisons
+            if item.category == "combat"
+        )
+
+    @property
+    def physical_comparisons(self):
+        return tuple(
+            item for item in self.comparisons
+            if item.category == "physical"
+        )
+
+    @property
+    def resource_comparisons(self):
+        return tuple(
+            item for item in self.comparisons
+            if item.category == "resource"
+        )
+
+    @property
+    def other_comparisons(self):
+        known_categories = {"combat", "physical", "resource"}
+        return tuple(
+            item for item in self.comparisons
+            if item.category not in known_categories
+        )
+
+    @property
     def has_explicit_interactions(self):
         return bool(self.interactions)
 
     @property
     def has_comparable_combat_stats(self):
-        return any(item.category == "combat" for item in self.comparisons)
+        return bool(self.combat_comparisons)
+
+    def _format_comparison(self, item):
+        unit = f" {item.unit}" if item.unit else ""
+
+        if item.result == RelativeResult.CHARACTER_A_HIGHER:
+            relation = f"{self.character_a} higher"
+        elif item.result == RelativeResult.CHARACTER_B_HIGHER:
+            relation = f"{self.character_b} higher"
+        else:
+            relation = "Equal"
+
+        return (
+            f"{item.attribute}: {self.character_a} "
+            f"{item.character_a_value}{unit} | {self.character_b} "
+            f"{item.character_b_value}{unit} ({relation})"
+        )
+
+    def _append_comparison_section(self, lines, heading, comparisons):
+        lines.extend(["", heading, "-" * 35])
+
+        if not comparisons:
+            lines.append("No directly comparable attributes were found.")
+            return
+
+        lines.extend(
+            self._format_comparison(item)
+            for item in comparisons
+        )
 
     def format_report(self):
         """Return a readable terminal report without declaring a winner."""
@@ -64,28 +121,13 @@ class MatchupReport:
             "MATCHUP ANALYSIS",
             "=" * 55,
             f"{self.character_a} vs {self.character_b}",
-            "",
-            "ATTRIBUTE COMPARISONS",
-            "-" * 35,
         ]
 
-        if not self.comparisons:
-            lines.append("No directly comparable attributes were found.")
-        else:
-            for item in self.comparisons:
-                unit = f" {item.unit}" if item.unit else ""
-                if item.result == RelativeResult.CHARACTER_A_HIGHER:
-                    relation = f"{self.character_a} higher"
-                elif item.result == RelativeResult.CHARACTER_B_HIGHER:
-                    relation = f"{self.character_b} higher"
-                else:
-                    relation = "Equal"
-
-                lines.append(
-                    f"{item.attribute}: {self.character_a} "
-                    f"{item.character_a_value}{unit} | {self.character_b} "
-                    f"{item.character_b_value}{unit} ({relation})"
-                )
+        self._append_comparison_section(
+            lines,
+            "COMBAT STATISTICS",
+            self.combat_comparisons,
+        )
 
         lines.extend(["", "STATISTICAL EDGES", "-" * 35])
 
@@ -104,6 +146,24 @@ class MatchupReport:
                 f"({item.character_b_value} vs {item.character_a_value})."
             )
 
+        self._append_comparison_section(
+            lines,
+            "PHYSICAL ATTRIBUTE COMPARISONS",
+            self.physical_comparisons,
+        )
+
+        self._append_comparison_section(
+            lines,
+            "RESOURCE COMPARISONS",
+            self.resource_comparisons,
+        )
+
+        self._append_comparison_section(
+            lines,
+            "OTHER ATTRIBUTE COMPARISONS",
+            self.other_comparisons,
+        )
+
         lines.extend(["", "EXPLICIT ABILITY INTERACTIONS", "-" * 35])
 
         if not self.interactions:
@@ -112,6 +172,7 @@ class MatchupReport:
         for interaction in self.interactions:
             details = ", ".join(interaction.details)
             suffix = f" ({details})" if details else ""
+
             lines.append(
                 f"{interaction.attacker} -> {interaction.defender}: "
                 f"{interaction.predicate}{suffix}"
@@ -132,6 +193,7 @@ class MatchupReport:
 
         lines.extend(["", "LIMITATIONS", "-" * 35])
         lines.extend(f"- {item}" for item in self.limitations)
+
         lines.extend([
             "",
             "RESULT: No definitive winner is determined.",
@@ -285,7 +347,7 @@ class MatchupAnalyzer:
         comparisons = self._compare_attributes(
             character_a,
             character_b,
-            unknowns
+            unknowns,
         )
 
         advantages_a = tuple(
@@ -304,7 +366,7 @@ class MatchupAnalyzer:
             character_a,
             character_b,
             facts,
-            inference_result
+            inference_result,
         )
 
         if not interactions:
