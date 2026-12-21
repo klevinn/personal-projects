@@ -9,6 +9,36 @@ class TruthValue(Enum):
     UNKNOWN = "unknown"
 
 
+def _normalise_arguments(arguments, label):
+    """Convert valid argument iterables to tuples."""
+    if isinstance(arguments, (str, bytes)):
+        raise ValueError(f"{label} arguments must be an iterable of strings, not a string")
+
+    try:
+        normalised = tuple(arguments)
+    except TypeError as exc:
+        raise ValueError(f"{label} arguments must be iterable") from exc
+
+    if any(
+        not isinstance(argument, str) or not argument.strip()
+        for argument in normalised
+    ):
+        raise ValueError(f"{label} arguments must be non-empty strings")
+
+    return normalised
+
+
+def _validate_predicate(predicate, label):
+    if not isinstance(predicate, str) or not predicate.strip():
+        raise ValueError(f"{label} predicate cannot be empty")
+
+
+def _validate_pattern_arguments(arguments, label):
+    for argument in arguments:
+        if argument.startswith("?") and not argument[1:].isidentifier():
+            raise ValueError(f"{label} variables must have valid names")
+
+
 @dataclass(frozen=True)
 class Fact:
     """A known assertion about the fictional world."""
@@ -17,16 +47,13 @@ class Fact:
     truth_value: TruthValue = TruthValue.TRUE
 
     def __post_init__(self):
-        object.__setattr__(self, "arguments", tuple(self.arguments))
+        _validate_predicate(self.predicate, "Fact")
 
-        if not isinstance(self.predicate, str) or not self.predicate.strip():
-            raise ValueError("Fact predicate cannot be empty")
-
-        if any(
-            not isinstance(arg, str) or not arg.strip()
-            for arg in self.arguments
-        ):
-            raise ValueError("Fact arguments must be non-empty strings")
+        object.__setattr__(
+            self,
+            "arguments",
+            _normalise_arguments(self.arguments, "Fact"),
+        )
 
         if not isinstance(self.truth_value, TruthValue):
             raise ValueError("Invalid truth value")
@@ -47,20 +74,18 @@ class FactPattern:
     arguments: tuple[str, ...]
 
     def __post_init__(self):
-        object.__setattr__(self, "arguments", tuple(self.arguments))
+        _validate_predicate(self.predicate, "Pattern")
 
-        if not isinstance(self.predicate, str) or not self.predicate.strip():
-            raise ValueError("Pattern predicate cannot be empty")
+        arguments = _normalise_arguments(self.arguments, "Pattern")
+        _validate_pattern_arguments(arguments, "Pattern")
 
-        for argument in self.arguments:
-            if not isinstance(argument, str) or not argument.strip():
-                raise ValueError("Pattern arguments must be non-empty strings")
-
-            if argument.startswith("?") and not argument[1:].isidentifier():
-                raise ValueError("Pattern variables must have valid names")
+        object.__setattr__(self, "arguments", arguments)
 
     def match(self, fact: Fact) -> dict[str, str] | None:
         """Return variable bindings if the fact matches, otherwise None."""
+        if not isinstance(fact, Fact):
+            raise TypeError("FactPattern.match requires a Fact instance")
+
         if self.predicate != fact.predicate:
             return None
 
@@ -91,20 +116,18 @@ class FactTemplate:
     arguments: tuple[str, ...]
 
     def __post_init__(self):
-        object.__setattr__(self, "arguments", tuple(self.arguments))
+        _validate_predicate(self.predicate, "Template")
 
-        if not isinstance(self.predicate, str) or not self.predicate.strip():
-            raise ValueError("Template predicate cannot be empty")
+        arguments = _normalise_arguments(self.arguments, "Template")
+        _validate_pattern_arguments(arguments, "Template")
 
-        for argument in self.arguments:
-            if not isinstance(argument, str) or not argument.strip():
-                raise ValueError("Template arguments must be non-empty strings")
-
-            if argument.startswith("?") and not argument[1:].isidentifier():
-                raise ValueError("Template variables must have valid names")
+        object.__setattr__(self, "arguments", arguments)
 
     def instantiate(self, bindings: dict[str, str]) -> Fact:
         """Construct a fact using the supplied variable bindings."""
+        if not isinstance(bindings, dict):
+            raise TypeError("Bindings must be a dictionary")
+
         resolved_arguments = []
 
         for argument in self.arguments:
@@ -122,5 +145,5 @@ class FactTemplate:
 
         return Fact(
             predicate=self.predicate,
-            arguments=tuple(resolved_arguments)
+            arguments=tuple(resolved_arguments),
         )

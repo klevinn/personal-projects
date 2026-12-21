@@ -324,6 +324,14 @@ class TestMatchupAnalyzer(unittest.TestCase):
         self.assertIn("EXPLICIT ABILITY INTERACTIONS", output)
         self.assertIn("Glacia -> Ignis: elemental_counter", output)
 
+    def test_rejects_duplicate_attributes_added_after_construction(self):
+        self.ignis.attributes.append(
+            Attribute("power", 90, AttributeCategory.COMBAT)
+        )
+
+        with self.assertRaises(ValueError):
+            self.analyzer.analyze(self.ignis, self.glacia)
+
 
 if __name__ == "__main__":
     unittest.main()

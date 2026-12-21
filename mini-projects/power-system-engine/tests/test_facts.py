@@ -1,7 +1,7 @@
 
 import unittest
 
-from models.facts import Fact, FactPattern, TruthValue
+from models.facts import Fact, FactPattern, FactTemplate, TruthValue
 
 
 class TestFact(unittest.TestCase):
@@ -37,6 +37,23 @@ class TestFact(unittest.TestCase):
     def test_empty_argument_is_rejected(self):
         with self.assertRaises(ValueError):
             Fact("can_generate", ("Ignis", ""))
+
+    def test_rejects_string_as_argument_container(self):
+        with self.assertRaises(ValueError):
+            Fact("can_generate", "Ignis")
+
+    def test_rejects_none_as_argument_container(self):
+        with self.assertRaises(ValueError):
+            Fact("can_generate", None)
+
+    def test_accepts_list_and_converts_to_tuple(self):
+        fact = Fact("can_generate", ["Ignis", "fire"])
+
+        self.assertEqual(fact.arguments, ("Ignis", "fire"))
+
+    def test_rejects_invalid_argument_types(self):
+        with self.assertRaises(ValueError):
+            Fact("can_generate", ("Ignis", 123))
 
 
 class TestFactPattern(unittest.TestCase):
@@ -107,6 +124,79 @@ class TestFactPattern(unittest.TestCase):
     def test_pattern_rejects_unnamed_variable(self):
         with self.assertRaises(ValueError):
             FactPattern("can_generate", ("?", "fire"))
+
+    def test_rejects_string_as_argument_container(self):
+        with self.assertRaises(ValueError):
+            FactPattern("can_generate", "Ignis")
+
+    def test_rejects_none_as_argument_container(self):
+        with self.assertRaises(ValueError):
+            FactPattern("can_generate", None)
+
+    def test_rejects_invalid_variable_name(self):
+        with self.assertRaises(ValueError):
+            FactPattern("can_generate", ("?invalid-name",))
+
+    def test_rejects_non_fact_during_matching(self):
+        pattern = FactPattern("can_generate", ("?character",))
+
+        with self.assertRaises(TypeError):
+            pattern.match("not a fact")
+
+
+class TestFactTemplate(unittest.TestCase):
+
+    def test_rejects_string_as_argument_container(self):
+        with self.assertRaises(ValueError):
+            FactTemplate("can_generate", "Ignis")
+
+    def test_rejects_none_as_argument_container(self):
+        with self.assertRaises(ValueError):
+            FactTemplate("can_generate", None)
+
+    def test_rejects_invalid_variable_name(self):
+        with self.assertRaises(ValueError):
+            FactTemplate("can_generate", ("?invalid-name",))
+
+    def test_rejects_non_dictionary_bindings(self):
+        template = FactTemplate(
+            "can_generate",
+            ("?character",)
+        )
+
+        with self.assertRaises(TypeError):
+            template.instantiate(["Ignis"])
+
+    def test_rejects_missing_binding(self):
+        template = FactTemplate(
+            "can_generate",
+            ("?character", "fire")
+        )
+
+        with self.assertRaises(ValueError):
+            template.instantiate({})
+
+    def test_instantiates_valid_bindings(self):
+        template = FactTemplate(
+            "can_generate",
+            ("?character", "fire")
+        )
+
+        fact = template.instantiate({"character": "Ignis"})
+
+        self.assertEqual(
+            fact,
+            Fact("can_generate", ("Ignis", "fire"))
+        )
+
+    def test_instantiated_fact_validates_binding_values(self):
+        template = FactTemplate(
+            "can_generate",
+            ("?character",)
+        )
+
+        with self.assertRaises(ValueError):
+            template.instantiate({"character": ""})
 
 
 if __name__ == "__main__":
