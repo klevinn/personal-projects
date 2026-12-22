@@ -168,6 +168,63 @@ class TestMatchupAnalyzer(unittest.TestCase):
 
         self.assertEqual(report.interactions, ())
 
+    def test_conflicting_interaction_facts_are_not_reported(self):
+        facts = [
+            Fact(
+                "elemental_counter",
+                ("Ignis", "Glacia", "fire", "ice"),
+                TruthValue.TRUE,
+            ),
+            Fact(
+                "elemental_counter",
+                ("Ignis", "Glacia", "fire", "ice"),
+                TruthValue.FALSE,
+            ),
+        ]
+
+        report = self.analyzer.analyze(
+            self.ignis,
+            self.glacia,
+            facts=facts,
+        )
+
+        self.assertEqual(report.interactions, ())
+
+        self.assertTrue(
+            any(
+                "conflict" in unknown.reason.lower()
+                for unknown in report.unknowns
+            )
+        )
+
+    def test_unrelated_conflicting_interaction_is_ignored(self):
+        facts = [
+            Fact(
+                "elemental_counter",
+                ("Volt", "Glacia", "lightning", "ice"),
+                TruthValue.TRUE,
+            ),
+            Fact(
+                "elemental_counter",
+                ("Volt", "Glacia", "lightning", "ice"),
+                TruthValue.FALSE,
+            ),
+        ]
+
+        report = self.analyzer.analyze(
+            self.ignis,
+            self.glacia,
+            facts=facts,
+        )
+
+        self.assertEqual(report.interactions, ())
+        self.assertFalse(
+            any(
+                "conflict" in unknown.reason.lower()
+                for unknown in report.unknowns
+            )
+        )
+
     def test_unrelated_interaction_fact_is_ignored(self):
         facts = [
             Fact(

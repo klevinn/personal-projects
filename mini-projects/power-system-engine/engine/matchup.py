@@ -74,7 +74,6 @@ class MatchupReport:
     @property
     def other_comparisons(self):
         known_categories = {"combat", "physical", "resource"}
-
         return tuple(
             item for item in self.comparisons
             if item.category not in known_categories
@@ -133,9 +132,7 @@ class MatchupReport:
         lines.extend(["", "STATISTICAL EDGES", "-" * 35])
 
         if not self.advantages_a and not self.advantages_b:
-            lines.append(
-                "No unequal, comparable combat attributes were found."
-            )
+            lines.append("No unequal, comparable combat attributes were found.")
 
         for item in self.advantages_a:
             lines.append(
@@ -170,9 +167,7 @@ class MatchupReport:
         lines.extend(["", "EXPLICIT ABILITY INTERACTIONS", "-" * 35])
 
         if not self.interactions:
-            lines.append(
-                "No explicit interaction advantages were established."
-            )
+            lines.append("No explicit interaction advantages were established.")
 
         for interaction in self.interactions:
             details = ", ".join(interaction.details)
@@ -191,9 +186,7 @@ class MatchupReport:
         lines.extend(["", "UNKNOWN OR UNRESOLVED", "-" * 35])
 
         if not self.unknowns:
-            lines.append(
-                "No additional unknowns were identified by these checks."
-            )
+            lines.append("No additional unknowns were identified by these checks.")
 
         for unknown in self.unknowns:
             lines.append(f"{unknown.topic}: {unknown.reason}")
@@ -220,14 +213,13 @@ class MatchupAnalyzer:
 
     @staticmethod
     def _index_attributes(character):
-        """Index attributes while rejecting duplicates introduced by mutation."""
         attributes = {}
 
         for attribute in character.attributes:
             if attribute.name in attributes:
                 raise ValueError(
                     f"Duplicate attribute '{attribute.name}' "
-                    f"found on character: {character.name}"
+                    f"found on {character.name}"
                 )
 
             attributes[attribute.name] = attribute
@@ -272,30 +264,25 @@ class MatchupAnalyzer:
                     if first is not None
                     else character_b.name
                 )
-
                 missing = (
                     character_b.name
                     if first is not None
                     else character_a.name
                 )
 
-                unknowns.append(
-                    MatchupUnknown(
-                        name,
-                        f"{missing} has no '{name}' attribute; "
-                        f"{present}'s value cannot be compared directly."
-                    )
-                )
+                unknowns.append(MatchupUnknown(
+                    name,
+                    f"{missing} has no '{name}' attribute; "
+                    f"{present}'s value cannot be compared directly."
+                ))
                 continue
 
             if first.category != second.category or first.unit != second.unit:
-                unknowns.append(
-                    MatchupUnknown(
-                        name,
-                        "The attributes use different categories or units, "
-                        "so their values are not directly comparable."
-                    )
-                )
+                unknowns.append(MatchupUnknown(
+                    name,
+                    "The attributes use different categories or units, "
+                    "so their values are not directly comparable."
+                ))
                 continue
 
             if first.value > second.value:
@@ -305,23 +292,77 @@ class MatchupAnalyzer:
             else:
                 result = RelativeResult.EQUAL
 
-            comparisons.append(
-                AttributeComparison(
-                    attribute=name,
-                    category=first.category.value,
-                    unit=first.unit,
-                    character_a_value=first.value,
-                    character_b_value=second.value,
-                    result=result,
-                )
-            )
+            comparisons.append(AttributeComparison(
+                attribute=name,
+                category=first.category.value,
+                unit=first.unit,
+                character_a_value=first.value,
+                character_b_value=second.value,
+                result=result,
+            ))
 
         return tuple(comparisons)
+
+    @staticmethod
+    def _find_conflicted_interactions(character_a, character_b, facts):
+        """Identify interaction assertions supported as both TRUE and FALSE."""
+        truth_values = {}
+
+        for fact in facts:
+            if fact.predicate not in MatchupAnalyzer.INTERACTION_PREDICATES:
+                continue
+
+            if len(fact.arguments) < 2:
+                continue
+
+            attacker, defender = fact.arguments[:2]
+
+            valid_pair = (
+                (attacker == character_a.name and defender == character_b.name)
+                or (attacker == character_b.name and defender == character_a.name)
+            )
+
+            if not valid_pair:
+                continue
+
+            key = (fact.predicate, fact.arguments)
+            truth_values.setdefault(key, set()).add(fact.truth_value)
+
+        conflicts = []
+
+        for (predicate, arguments), values in truth_values.items():
+            if (
+                TruthValue.TRUE not in values
+                or TruthValue.FALSE not in values
+            ):
+                continue
+
+            attacker, defender = arguments[:2]
+            details = ", ".join(arguments[2:])
+
+            topic = f"{predicate}: {attacker} -> {defender}"
+
+            if details:
+                topic += f" ({details})"
+
+            conflicts.append(MatchupUnknown(
+                topic,
+                "Conflicting TRUE and FALSE facts exist for this "
+                "interaction. It cannot be treated as established."
+            ))
+
+        return tuple(conflicts)
 
     @staticmethod
     def _find_interactions(character_a, character_b, facts, inference_result):
         interactions = []
         seen = set()
+        truth_values = {}
+
+        # Index truth values by the complete fact identity.
+        for fact in facts:
+            key = (fact.predicate, fact.arguments)
+            truth_values.setdefault(key, set()).add(fact.truth_value)
 
         for fact in facts:
             if fact.truth_value != TruthValue.TRUE:
@@ -333,28 +374,33 @@ class MatchupAnalyzer:
             if len(fact.arguments) < 2:
                 continue
 
+            key = (fact.predicate, fact.arguments)
+
+            # A TRUE assertion contradicted by FALSE is not established.
+            if TruthValue.FALSE in truth_values.get(key, set()):
+                continue
+
             attacker, defender = fact.arguments[:2]
 
             valid_pair = (
-                (
-                    attacker == character_a.name
-                    and defender == character_b.name
-                )
-                or (
-                    attacker == character_b.name
-                    and defender == character_a.name
-                )
+                (attacker == character_a.name and defender == character_b.name)
+                or (attacker == character_b.name and defender == character_a.name)
             )
 
             if not valid_pair:
                 continue
 
-            key = (attacker, defender, fact.predicate, fact.arguments[2:])
+            interaction_key = (
+                attacker,
+                defender,
+                fact.predicate,
+                fact.arguments[2:],
+            )
 
-            if key in seen:
+            if interaction_key in seen:
                 continue
 
-            seen.add(key)
+            seen.add(interaction_key)
 
             if inference_result is not None:
                 roots = inference_result.get_root_facts(fact)
@@ -362,27 +408,20 @@ class MatchupAnalyzer:
             else:
                 supporting_facts = (fact,)
 
-            interactions.append(
-                MatchupInteraction(
-                    attacker=attacker,
-                    defender=defender,
-                    predicate=fact.predicate,
-                    details=tuple(fact.arguments[2:]),
-                    supporting_facts=supporting_facts,
-                )
-            )
+            interactions.append(MatchupInteraction(
+                attacker=attacker,
+                defender=defender,
+                predicate=fact.predicate,
+                details=tuple(fact.arguments[2:]),
+                supporting_facts=supporting_facts,
+            ))
 
         return tuple(interactions)
 
     def analyze(self, character_a, character_b, facts=(), inference_result=None):
         """Build a conditional matchup report from two characters and known facts."""
-        if (
-            not isinstance(character_a, Character)
-            or not isinstance(character_b, Character)
-        ):
-            raise TypeError(
-                "Both matchup participants must be Character instances"
-            )
+        if not isinstance(character_a, Character) or not isinstance(character_b, Character):
+            raise TypeError("Both matchup participants must be Character instances")
 
         if character_a is character_b or character_a.id == character_b.id:
             raise ValueError("A matchup requires two different characters")
@@ -415,24 +454,29 @@ class MatchupAnalyzer:
             inference_result,
         )
 
-        if not interactions:
-            unknowns.append(
-                MatchupUnknown(
-                    "Ability interactions",
-                    "No explicit, rule-derived interaction advantage was found "
-                    "for this pair. Ability descriptions are not interpreted "
-                    "as formal rules."
-                )
+        # Preserve conflicts as explicit unknowns instead of hiding them.
+        unknowns.extend(
+            self._find_conflicted_interactions(
+                character_a,
+                character_b,
+                facts,
             )
+        )
+
+        if not interactions:
+            unknowns.append(MatchupUnknown(
+                "Ability interactions",
+                "No explicit, rule-derived interaction advantage was found "
+                "for this pair. Ability descriptions are not interpreted "
+                "as formal rules."
+            ))
 
         if not any(item.category == "combat" for item in comparisons):
-            unknowns.append(
-                MatchupUnknown(
-                    "Combat statistics",
-                    "The characters have no shared, directly comparable "
-                    "combat attributes."
-                )
-            )
+            unknowns.append(MatchupUnknown(
+                "Combat statistics",
+                "The characters have no shared, directly comparable "
+                "combat attributes."
+            ))
 
         limitations = (
             "A higher combat attribute is reported as a statistical edge, "
