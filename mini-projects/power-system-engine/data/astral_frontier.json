@@ -1,0 +1,164 @@
+{
+    "name": "Astral Frontier",
+    "characters": [
+        {
+            "id": "char_101",
+            "name": "Astra",
+            "attributes": [
+                {
+                    "name": "power",
+                    "value": 62,
+                    "category": "combat",
+                    "unit": null
+                },
+                {
+                    "name": "speed",
+                    "value": 78,
+                    "category": "combat",
+                    "unit": null
+                },
+                {
+                    "name": "energy",
+                    "value": 70,
+                    "category": "resource",
+                    "unit": "energy"
+                },
+                {
+                    "name": "energy_capacity",
+                    "value": 80,
+                    "category": "resource",
+                    "unit": "energy"
+                }
+            ],
+            "abilities": [
+                {
+                    "id": "ability_101",
+                    "name": "Starlight Pulse",
+                    "description": "Releases a focused burst of stellar energy.",
+                    "attributes": [
+                        {
+                            "name": "range",
+                            "value": 30,
+                            "category": "physical",
+                            "unit": "metres"
+                        },
+                        {
+                            "name": "energy_cost",
+                            "value": 20,
+                            "category": "resource",
+                            "unit": "energy"
+                        }
+                    ]
+                }
+            ],
+            "transformations": []
+        },
+        {
+            "id": "char_102",
+            "name": "Orion",
+            "attributes": [
+                {
+                    "name": "power",
+                    "value": 72,
+                    "category": "combat",
+                    "unit": null
+                },
+                {
+                    "name": "durability",
+                    "value": 68,
+                    "category": "combat",
+                    "unit": null
+                },
+                {
+                    "name": "energy",
+                    "value": 55,
+                    "category": "resource",
+                    "unit": "energy"
+                },
+                {
+                    "name": "energy_capacity",
+                    "value": 60,
+                    "category": "resource",
+                    "unit": "energy"
+                }
+            ],
+            "abilities": [
+                {
+                    "id": "ability_102",
+                    "name": "Gravity Field",
+                    "description": "Creates a localised field that alters movement.",
+                    "attributes": [
+                        {
+                            "name": "range",
+                            "value": 12,
+                            "category": "physical",
+                            "unit": "metres"
+                        }
+                    ]
+                }
+            ],
+            "transformations": []
+        }
+    ],
+    "rules": [
+        {
+            "id": "rule_101",
+            "name": "Focused Stellar Output",
+            "description": "A character with at least 60 energy gains 4 power.",
+            "conditions": [
+                {
+                    "subject": "self",
+                    "attribute": "energy",
+                    "operator": ">=",
+                    "value": 60,
+                    "unit": "energy"
+                }
+            ],
+            "effects": [
+                {
+                    "subject": "self",
+                    "attribute": "power",
+                    "operation": "add",
+                    "value": 4,
+                    "unit": null
+                }
+            ],
+            "priority": 100
+        }
+    ],
+    "facts": [
+        {
+            "predicate": "uses",
+            "arguments": [
+                "Astra",
+                "stellar_energy"
+            ],
+            "truth_value": "true"
+        },
+        {
+            "predicate": "creates",
+            "arguments": [
+                "Orion",
+                "gravity_field"
+            ],
+            "truth_value": "true"
+        }
+    ],
+    "inference_rules": [],
+    "constraints": [
+        {
+            "character_id": "char_101",
+            "attribute": "energy",
+            "operator": "<=",
+            "other_attribute": "energy_capacity",
+            "description": "Astra's energy cannot exceed capacity."
+        },
+        {
+            "character_id": "char_102",
+            "attribute": "energy",
+            "operator": "<=",
+            "other_attribute": "energy_capacity",
+            "description": "Orion's energy cannot exceed capacity."
+        }
+    ]
+}

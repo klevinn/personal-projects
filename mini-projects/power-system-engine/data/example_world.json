@@ -1,0 +1,364 @@
+{
+    "name": "Example Elemental World",
+    "characters": [
+        {
+            "id": "char_001",
+            "name": "Ignis",
+            "attributes": [
+                {
+                    "name": "power",
+                    "value": 70,
+                    "category": "combat",
+                    "unit": null
+                },
+                {
+                    "name": "speed",
+                    "value": 60,
+                    "category": "combat",
+                    "unit": null
+                },
+                {
+                    "name": "energy",
+                    "value": 100,
+                    "category": "resource",
+                    "unit": "energy"
+                },
+                {
+                    "name": "energy_capacity",
+                    "value": 100,
+                    "category": "resource",
+                    "unit": "energy"
+                }
+            ],
+            "abilities": [
+                {
+                    "id": "ability_flame",
+                    "name": "Flame Manipulation",
+                    "description": "Manipulates and generates flames.",
+                    "attributes": [
+                        {
+                            "name": "range",
+                            "value": 20,
+                            "category": "physical",
+                            "unit": "metres"
+                        },
+                        {
+                            "name": "energy_cost",
+                            "value": 15,
+                            "category": "resource",
+                            "unit": "energy"
+                        }
+                    ]
+                },
+                {
+                    "id": "ability_heat_resistance",
+                    "name": "Heat Resistance",
+                    "description": "Provides resistance against extreme temperatures.",
+                    "attributes": []
+                }
+            ],
+            "transformations": [
+                {
+                    "id": "transform_001",
+                    "name": "Awakened Form",
+                    "activation_conditions": [
+                        {
+                            "subject": "self",
+                            "attribute": "energy",
+                            "operator": ">=",
+                            "value": 25,
+                            "unit": "energy"
+                        }
+                    ],
+                    "effects": [
+                        {
+                            "subject": "self",
+                            "attribute": "power",
+                            "operation": "add",
+                            "value": 30,
+                            "unit": null
+                        },
+                        {
+                            "subject": "self",
+                            "attribute": "speed",
+                            "operation": "add",
+                            "value": 20,
+                            "unit": null
+                        }
+                    ],
+                    "energy_cost": 25,
+                    "reversible": "snapshot",
+                    "energy_attribute": "energy"
+                }
+            ]
+        },
+        {
+            "id": "char_002",
+            "name": "Glacia",
+            "attributes": [
+                {
+                    "name": "power",
+                    "value": 65,
+                    "category": "combat",
+                    "unit": null
+                },
+                {
+                    "name": "durability",
+                    "value": 85,
+                    "category": "combat",
+                    "unit": null
+                },
+                {
+                    "name": "energy",
+                    "value": 90,
+                    "category": "resource",
+                    "unit": "energy"
+                },
+                {
+                    "name": "energy_capacity",
+                    "value": 90,
+                    "category": "resource",
+                    "unit": "energy"
+                }
+            ],
+            "abilities": [
+                {
+                    "id": "ability_ice",
+                    "name": "Ice Manipulation",
+                    "description": "Creates and manipulates ice.",
+                    "attributes": [
+                        {
+                            "name": "range",
+                            "value": 15,
+                            "category": "physical",
+                            "unit": "metres"
+                        },
+                        {
+                            "name": "energy_cost",
+                            "value": 12,
+                            "category": "resource",
+                            "unit": "energy"
+                        }
+                    ]
+                },
+                {
+                    "id": "ability_ice_armour",
+                    "name": "Ice Armour",
+                    "description": "Creates defensive ice armour.",
+                    "attributes": [
+                        {
+                            "name": "durability",
+                            "value": 85,
+                            "category": "combat",
+                            "unit": null
+                        }
+                    ]
+                }
+            ],
+            "transformations": []
+        },
+        {
+            "id": "char_003",
+            "name": "Volt",
+            "attributes": [
+                {
+                    "name": "power",
+                    "value": 75,
+                    "category": "combat",
+                    "unit": null
+                },
+                {
+                    "name": "speed",
+                    "value": 90,
+                    "category": "combat",
+                    "unit": null
+                },
+                {
+                    "name": "energy",
+                    "value": 80,
+                    "category": "resource",
+                    "unit": "energy"
+                },
+                {
+                    "name": "energy_capacity",
+                    "value": 80,
+                    "category": "resource",
+                    "unit": "energy"
+                }
+            ],
+            "abilities": [
+                {
+                    "id": "ability_lightning",
+                    "name": "Lightning Manipulation",
+                    "description": "Generates and controls electrical energy.",
+                    "attributes": [
+                        {
+                            "name": "range",
+                            "value": 25,
+                            "category": "physical",
+                            "unit": "metres"
+                        },
+                        {
+                            "name": "energy_cost",
+                            "value": 18,
+                            "category": "resource",
+                            "unit": "energy"
+                        }
+                    ]
+                },
+                {
+                    "id": "ability_speed",
+                    "name": "Speed Enhancement",
+                    "description": "Enhances movement speed.",
+                    "attributes": []
+                }
+            ],
+            "transformations": []
+        }
+    ],
+    "rules": [
+        {
+            "id": "rule_001",
+            "name": "High Energy Amplification",
+            "conditions": [
+                {
+                    "subject": "self",
+                    "attribute": "energy",
+                    "operator": ">=",
+                    "value": 50,
+                    "unit": "energy"
+                }
+            ],
+            "effects": [
+                {
+                    "subject": "self",
+                    "attribute": "power",
+                    "operation": "add",
+                    "value": 5,
+                    "unit": null
+                }
+            ],
+            "priority": 100,
+            "description": "Characters with at least 50 energy gain 5 power."
+        }
+    ],
+    "facts": [
+        {
+            "predicate": "can_generate",
+            "arguments": [
+                "Ignis",
+                "fire"
+            ],
+            "truth_value": "true"
+        },
+        {
+            "predicate": "can_create",
+            "arguments": [
+                "Glacia",
+                "ordinary_ice"
+            ],
+            "truth_value": "true"
+        },
+        {
+            "predicate": "melts",
+            "arguments": [
+                "fire",
+                "ordinary_ice"
+            ],
+            "truth_value": "true"
+        }
+    ],
+    "inference_rules": [
+        {
+            "id": "inference_001",
+            "name": "Fire Against Ice",
+            "premises": [
+                {
+                    "predicate": "can_generate",
+                    "arguments": [
+                        "?attacker",
+                        "fire"
+                    ]
+                },
+                {
+                    "predicate": "can_create",
+                    "arguments": [
+                        "?defender",
+                        "ordinary_ice"
+                    ]
+                },
+                {
+                    "predicate": "melts",
+                    "arguments": [
+                        "fire",
+                        "ordinary_ice"
+                    ]
+                }
+            ],
+            "conclusion": {
+                "predicate": "elemental_counter",
+                "arguments": [
+                    "?attacker",
+                    "?defender",
+                    "fire",
+                    "ordinary_ice"
+                ]
+            },
+            "description": "A character who generates fire has a potential elemental interaction advantage against a character who creates ordinary ice, when fire melts that ice."
+        },
+        {
+            "id": "inference_002",
+            "name": "Recognise Elemental Interaction",
+            "premises": [
+                {
+                    "predicate": "elemental_counter",
+                    "arguments": [
+                        "?attacker",
+                        "?defender",
+                        "?element",
+                        "?material"
+                    ]
+                }
+            ],
+            "conclusion": {
+                "predicate": "potential_interaction_advantage",
+                "arguments": [
+                    "?attacker",
+                    "?defender",
+                    "?element",
+                    "?material"
+                ]
+            },
+            "description": "An established elemental counter relationship indicates a potential matchup interaction advantage."
+        }
+    ],
+    "constraints": [
+        {
+            "character_id": "char_001",
+            "attribute": "energy",
+            "operator": "<=",
+            "value": null,
+            "other_attribute": "energy_capacity",
+            "unit": null,
+            "description": "Ignis's current energy cannot exceed energy capacity."
+        },
+        {
+            "character_id": "char_002",
+            "attribute": "energy",
+            "operator": "<=",
+            "value": null,
+            "other_attribute": "energy_capacity",
+            "unit": null,
+            "description": "Glacia's current energy cannot exceed energy capacity."
+        },
+        {
+            "character_id": "char_003",
+            "attribute": "energy",
+            "operator": "<=",
+            "value": null,
+            "other_attribute": "energy_capacity",
+            "unit": null,
+            "description": "Volt's current energy cannot exceed energy capacity."
+        }
+    ]
+}

@@ -4,13 +4,10 @@
 from copy import deepcopy
 from itertools import combinations
 
-from data.example_world import (
-    WORLD_CHARACTERS,
-    WORLD_RULES,
-    WORLD_FACTS,
-    WORLD_INFERENCE_RULES,
-    WORLD_CONSTRAINTS,
-)
+import argparse
+from pathlib import Path
+
+from data.world_loader import load_world
 from engine.analysis import ConsistencyAnalyzer
 from engine.evaluator import execute_rule, EvaluationError
 from engine.inference import InferenceEngine
@@ -297,31 +294,41 @@ def run_consolidated_report(
     return report
 
 
-def main():
-    """Run every subsystem using an isolated working world."""
+def main(world_path=None):
+    """Run every subsystem using an isolated, JSON-loaded world."""
 
-    # Create a fresh world for this execution.
-    characters = deepcopy(WORLD_CHARACTERS)
+    if world_path is None:
+        world_path = Path(__file__).parent / "data" / "example_world.json"
+
+    world = load_world(world_path)
+    characters = deepcopy(world.characters)
+    rules = world.rules
+    facts = world.facts
+    inference_rules = world.inference_rules
+    constraints = world.constraints
+
+    print(f"Loaded world: {world.name}")
 
     if not display_world(
         characters,
-        WORLD_RULES,
-        WORLD_INFERENCE_RULES,
-        WORLD_FACTS,
+        rules,
+        inference_rules,
+        facts,
     ):
         print("Execution stopped because world validation failed.")
         return None
 
     # Transformation demonstration operates on a disposable character.
-    transformation_character = deepcopy(characters[0])
-    run_transformation_demo(transformation_character)
+    if characters:
+        transformation_character = deepcopy(characters[0])
+        run_transformation_demo(transformation_character)
 
     # World rules intentionally modify the working world.
-    run_world_rules(characters, WORLD_RULES)
+    run_world_rules(characters, rules)
 
     inference_result = run_inference(
-        WORLD_FACTS,
-        WORLD_INFERENCE_RULES,
+        facts,
+        inference_rules,
     )
 
     consistency_report = None
@@ -331,16 +338,16 @@ def main():
     if inference_result is not None:
         consistency_report = run_consistency_analysis(
             characters,
-            WORLD_RULES,
-            WORLD_FACTS,
-            WORLD_INFERENCE_RULES,
+            rules,
+            facts,
+            inference_rules,
             inference_result,
-            WORLD_CONSTRAINTS,
+            constraints,
         )
 
         matchup_reports = run_matchup_analysis(
             characters,
-            WORLD_FACTS,
+            facts,
             inference_result,
         )
 
@@ -348,13 +355,13 @@ def main():
         # for every branch.
         scenario_report = run_scenario_demo(
             characters,
-            WORLD_RULES,
-            WORLD_CONSTRAINTS,
+            rules,
+            constraints,
         )
 
     system_report = run_consolidated_report(
         characters,
-        WORLD_RULES,
+        rules,
         inference_result,
         consistency_report,
         matchup_reports,
@@ -366,4 +373,17 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(
+        description="Run the fictional power system engine with a JSON world."
+    )
+    parser.add_argument(
+        "--world",
+        default=str(Path(__file__).parent / "data" / "example_world.json"),
+        help="Path to a JSON world file (defaults to data/example_world.json).",
+    )
+    arguments = parser.parse_args()
+
+    try:
+        main(arguments.world)
+    except (FileNotFoundError, ValueError) as error:
+        parser.error(str(error))
