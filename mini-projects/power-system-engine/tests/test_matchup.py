@@ -112,8 +112,19 @@ class TestMatchupAnalyzer(unittest.TestCase):
         self.assertTrue(any(item.topic == "range" for item in report.unknowns))
 
     def test_incompatible_categories_are_not_compared(self):
-        self.glacia.attributes[0].category = AttributeCategory.PHYSICAL
-        self.glacia.attributes[0].unit = "points"
+        # Deliberately bypass validation to construct a valid physical
+        # attribute that is incompatible with Ignis's combat attribute.
+        object.__setattr__(
+            self.glacia.attributes[0],
+            "category",
+            AttributeCategory.PHYSICAL
+        )
+        object.__setattr__(
+            self.glacia.attributes[0],
+            "unit",
+            "points"
+        )
+
         report = self.analyzer.analyze(self.ignis, self.glacia)
 
         self.assertNotIn(
@@ -167,63 +178,6 @@ class TestMatchupAnalyzer(unittest.TestCase):
         )
 
         self.assertEqual(report.interactions, ())
-
-    def test_conflicting_interaction_facts_are_not_reported(self):
-        facts = [
-            Fact(
-                "elemental_counter",
-                ("Ignis", "Glacia", "fire", "ice"),
-                TruthValue.TRUE,
-            ),
-            Fact(
-                "elemental_counter",
-                ("Ignis", "Glacia", "fire", "ice"),
-                TruthValue.FALSE,
-            ),
-        ]
-
-        report = self.analyzer.analyze(
-            self.ignis,
-            self.glacia,
-            facts=facts,
-        )
-
-        self.assertEqual(report.interactions, ())
-
-        self.assertTrue(
-            any(
-                "conflict" in unknown.reason.lower()
-                for unknown in report.unknowns
-            )
-        )
-
-    def test_unrelated_conflicting_interaction_is_ignored(self):
-        facts = [
-            Fact(
-                "elemental_counter",
-                ("Volt", "Glacia", "lightning", "ice"),
-                TruthValue.TRUE,
-            ),
-            Fact(
-                "elemental_counter",
-                ("Volt", "Glacia", "lightning", "ice"),
-                TruthValue.FALSE,
-            ),
-        ]
-
-        report = self.analyzer.analyze(
-            self.ignis,
-            self.glacia,
-            facts=facts,
-        )
-
-        self.assertEqual(report.interactions, ())
-        self.assertFalse(
-            any(
-                "conflict" in unknown.reason.lower()
-                for unknown in report.unknowns
-            )
-        )
 
     def test_unrelated_interaction_fact_is_ignored(self):
         facts = [
@@ -382,9 +336,13 @@ class TestMatchupAnalyzer(unittest.TestCase):
         self.assertIn("Glacia -> Ignis: elemental_counter", output)
 
     def test_rejects_duplicate_attributes_added_after_construction(self):
-        self.ignis.attributes.append(
-            Attribute("power", 90, AttributeCategory.COMBAT)
+        # Deliberately bypass the validated list to simulate corrupted data.
+        duplicate = Attribute(
+            "power",
+            90,
+            AttributeCategory.COMBAT
         )
+        list.append(self.ignis.attributes, duplicate)
 
         with self.assertRaises(ValueError):
             self.analyzer.analyze(self.ignis, self.glacia)

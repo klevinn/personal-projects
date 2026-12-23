@@ -58,7 +58,9 @@ class TestConsistencyAnalyzer(unittest.TestCase):
         self.assertEqual(len(self.find_issues(report, "FACT_CONTRADICTION")), 1)
 
     def test_detects_combat_attribute_out_of_range_after_mutation(self):
-        self.character.attributes[0].value = 120
+        # Deliberately bypass Attribute validation to simulate corrupted data.
+        object.__setattr__(self.character.attributes[0], "value", 120)
+
         report = ConsistencyAnalyzer().analyze(characters=[self.character])
         self.assertTrue(self.find_issues(report, "COMBAT_ATTRIBUTE_OUT_OF_RANGE"))
 

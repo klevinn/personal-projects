@@ -198,6 +198,23 @@ class TestFactTemplate(unittest.TestCase):
         with self.assertRaises(ValueError):
             template.instantiate({"character": ""})
 
+    def test_instantiates_multiple_variables(self):
+        template = FactTemplate(
+            "potential_advantage",
+            ("?attacker", "?defender")
+        )
+
+        fact = template.instantiate({
+            "attacker": "Ignis",
+            "defender": "Glacia"
+        })
+
+        self.assertEqual(
+            fact.arguments,
+            ("Ignis", "Glacia")
+        )
+
+
 
 if __name__ == "__main__":
     unittest.main()

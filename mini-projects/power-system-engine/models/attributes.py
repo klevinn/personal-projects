@@ -17,24 +17,67 @@ class Attribute:
     category: AttributeCategory
     unit: str | None = None
 
-    def __post_init__(self):
-        if not self.name.strip():
+    def __setattr__(self, key, new_value):
+        fields = {"name", "value", "category", "unit"}
+
+        if key not in fields:
+            object.__setattr__(self, key, new_value)
+            return
+
+        # Validate only after all fields have been assigned
+        # to this instance, not merely exposed as class defaults.
+        if all(
+            field == key or field in self.__dict__
+            for field in fields
+        ):
+            state = {
+                field: (
+                    new_value if field == key else self.__dict__[field]
+                )
+                for field in fields
+            }
+
+            self._validate_state(**state)
+
+        object.__setattr__(self, key, new_value)
+
+    @staticmethod
+    def _validate_state(name, value, category, unit):
+        if not isinstance(name, str) or not name.strip():
             raise ValueError("Attribute name cannot be empty.")
 
-        if not math.isfinite(self.value):
-            raise ValueError(f"{self.name} must have a finite value.")
+        if (
+            isinstance(value, bool)
+            or not isinstance(value, (int, float))
+            or not math.isfinite(value)
+        ):
+            raise ValueError(
+                f"{name} must have a finite numerical value."
+            )
 
-        if self.category == AttributeCategory.COMBAT:
-            if not 0 <= self.value <= 100:
+        if not isinstance(category, AttributeCategory):
+            raise ValueError("Invalid attribute category.")
+
+        if category == AttributeCategory.COMBAT:
+            if not 0 <= value <= 100:
                 raise ValueError(
-                    f"{self.name} must be between 0 and 100."
+                    f"{name} must be between 0 and 100."
                 )
-            if self.unit is not None:
+
+            if unit is not None:
                 raise ValueError(
                     "Combat attributes cannot have custom units."
                 )
-        elif not self.unit:
-            raise ValueError(f"{self.name} requires a unit.")
+        elif not isinstance(unit, str) or not unit.strip():
+            raise ValueError(f"{name} requires a unit.")
+
+    def __post_init__(self):
+        self._validate_state(
+            self.name,
+            self.value,
+            self.category,
+            self.unit
+        )
 
 
 def get_attribute(attributes, name):

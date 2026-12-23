@@ -1,53 +1,8 @@
 
 import unittest
 
-from models.facts import Fact, FactPattern, FactTemplate
+from models.facts import FactPattern, FactTemplate
 from models.inference import InferenceRule
-
-
-class TestFactTemplate(unittest.TestCase):
-
-    def test_instantiate_fact(self):
-        template = FactTemplate(
-            "can_generate",
-            ("?character", "fire")
-        )
-
-        fact = template.instantiate({"character": "Ignis"})
-
-        self.assertEqual(
-            fact,
-            Fact("can_generate", ("Ignis", "fire"))
-        )
-
-    def test_instantiate_multiple_variables(self):
-        template = FactTemplate(
-            "potential_advantage",
-            ("?attacker", "?defender")
-        )
-
-        fact = template.instantiate({
-            "attacker": "Ignis",
-            "defender": "Glacia"
-        })
-
-        self.assertEqual(
-            fact.arguments,
-            ("Ignis", "Glacia")
-        )
-
-    def test_missing_binding_raises_error(self):
-        template = FactTemplate(
-            "can_generate",
-            ("?character", "fire")
-        )
-
-        with self.assertRaises(ValueError):
-            template.instantiate({})
-
-    def test_invalid_variable_name(self):
-        with self.assertRaises(ValueError):
-            FactTemplate("can_generate", ("?", "fire"))
 
 
 class TestInferenceRule(unittest.TestCase):

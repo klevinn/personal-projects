@@ -14,7 +14,7 @@ The engine focuses on consistency, traceable inference, explicit ability interac
 - **Consistency analysis** — checks fact contradictions, invalid values, declared constraints, possible rule conflicts, and inference cycles.
 - **Matchup analysis** — compares compatible attributes and reports explicitly modelled interactions and unresolved information.
 - **Scenario simulation** — executes authored steps sequentially, tracks state snapshots, evaluates constraints, rolls back rejected steps, and keeps branches independent.
-- **Consolidated reporting** — combines results from the analysis subsystems into one readable report and JSON-serializable data.
+- **Consolidated reporting** — combines results from the analysis subsystems into one readable report and JSON-serialisable data.
 - **Automated tests** — regression coverage using Python's built-in `unittest` framework.
 
 ## Requirements
@@ -22,9 +22,9 @@ The engine focuses on consistency, traceable inference, explicit ability interac
 - Python 3.10 or later.
 - No third-party packages are required.
 
-## Run
+## Run the example
 
-Open a terminal in the project root:
+Open a terminal in the project root and run:
 
 ```powershell
 python main.py

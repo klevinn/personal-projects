@@ -25,6 +25,36 @@ class ScenarioEngineTests(unittest.TestCase):
     def plan(self, branches):
         return ScenarioPlan("s", "Test scenario", tuple(branches))
 
+    def test_branch_copies_steps_into_immutable_tuple(self):
+        steps = [ScenarioStep("1", "c1", self.boost)]
+        branch = ScenarioBranch("b", "Mutable input", steps)
+
+        steps.clear()
+
+        self.assertEqual(len(branch.steps), 1)
+        self.assertIsInstance(branch.steps, tuple)
+
+    def test_plan_copies_branches_into_immutable_tuple(self):
+        branches = [ScenarioBranch("b", "Branch", ())]
+        plan = ScenarioPlan("s", "Scenario", branches)
+
+        branches.clear()
+
+        self.assertEqual(len(plan.branches), 1)
+        self.assertIsInstance(plan.branches, tuple)
+
+    def test_branch_rejects_non_step_items(self):
+        with self.assertRaises(TypeError):
+            ScenarioBranch("b", "Invalid", ("not a step",))
+
+    def test_plan_rejects_non_branch_items(self):
+        with self.assertRaises(TypeError):
+            ScenarioPlan("s", "Invalid", ("not a branch",))
+
+    def test_step_rejects_non_string_identifier(self):
+        with self.assertRaises(ValueError):
+            ScenarioStep(1, "c1", self.boost)
+
     def test_multi_condition_rule_runs_only_when_all_conditions_hold(self):
         plan = self.plan([
             ScenarioBranch("b", "Both", (
