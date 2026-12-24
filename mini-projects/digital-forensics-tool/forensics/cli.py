@@ -1,5 +1,8 @@
+
+from datetime import datetime
 from pathlib import Path
 
+from forensics.metadata import get_file_metadata
 from forensics.paths import validate_file_path
 
 
@@ -31,12 +34,58 @@ def prompt_for_file_path(input_func, output_func=print) -> Path | None:
             output_func(f"Invalid path: {error}")
 
 
+def format_timestamp(value: datetime) -> str:
+    return value.strftime("%Y-%m-%d %H:%M:%S")
+
+
+def display_file_metadata(file_path: Path, output_func=print):
+    try:
+        metadata = get_file_metadata(file_path)
+
+    except (ValueError, OSError) as error:
+        output_func(f"\nUnable to retrieve metadata: {error}")
+        return
+
+    output_func("\n========== FILE METADATA ==========")
+    output_func(f"File name: {metadata.name}")
+    output_func(f"Extension: {metadata.extension or '[none]'}")
+    output_func(f"File path: {metadata.path}")
+    output_func(f"File size: {metadata.size_bytes} bytes")
+
+    output_func(
+        f"Last modified: {format_timestamp(metadata.modified_at)}"
+    )
+
+    output_func(
+        "Last accessed (may be delayed or disabled): "
+        f"{format_timestamp(metadata.accessed_at)}"
+    )
+
+    if metadata.created_at is not None:
+        output_func(
+            f"Created: {format_timestamp(metadata.created_at)}"
+        )
+
+    if metadata.metadata_changed_at is not None:
+        output_func(
+            "Metadata last changed: "
+            f"{format_timestamp(metadata.metadata_changed_at)}"
+        )
+
+    output_func("===================================")
+
+
 def run_cli(input_func=None, output_func=print):
     if input_func is None:
         input_func = input
 
+    selected_file = None
+
     while True:
         display_menu(output_func)
+
+        if selected_file is not None:
+            output_func(f"Selected file: {selected_file.name}")
 
         choice = input_func("\nSelect an option: ").strip()
 
@@ -47,12 +96,30 @@ def run_cli(input_func=None, output_func=print):
             )
 
             if file_path is not None:
-                output_func(f"\nFile selected: {file_path}")
+                selected_file = file_path
+                output_func(f"\nFile selected: {selected_file}")
 
-        elif choice in ("2", "3", "4"):
+        elif choice == "2":
             output_func(
-                "\nThis feature will be implemented "
-                "in a future milestone."
+                "\nHash calculation will be implemented "
+                "in Milestone 3."
+            )
+
+        elif choice == "3":
+            if selected_file is None:
+                output_func(
+                    "\nPlease select a file first."
+                )
+            else:
+                display_file_metadata(
+                    selected_file,
+                    output_func
+                )
+
+        elif choice == "4":
+            output_func(
+                "\nFile type identification will be implemented "
+                "in Milestone 4."
             )
 
         elif choice == "5":
