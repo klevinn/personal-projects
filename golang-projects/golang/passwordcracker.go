@@ -17,6 +17,7 @@ func bruteforce(pw string) (int, string) {
 	// 	}
 	// }
 	// return attempts, ""
+	return 0, ""
 }
 
 func main() {

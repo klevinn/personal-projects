@@ -3,8 +3,8 @@ package main
 import (
 	"fmt"
 
-	"github.com/klevinn/Golang-Projects/Array"
-	"github.com/klevinn/Golang-Projects/Golang"
+	"github.com/klevinn/Golang-Projects/array"
+	"github.com/klevinn/Golang-Projects/golang"
 )
 
 func menu() {
@@ -27,34 +27,34 @@ func main() {
 		} else {
 			if choice == 1 {
 				fmt.Println("1. Decimal To Binary")
-				Golang.DecimalToBinary()
+				golang.DecimalToBinary()
 				fmt.Println("2. Binary To Decimal")
-				Golang.BinaryToDecimal()
+				golang.BinaryToDecimal()
 			} else if choice == 2 {
-				Array.PrintPresetArray()
+				array.PrintPresetArray()
 				fmt.Println("1. Bubble Sort")
-				Golang.BubbleSort()
+				golang.BubbleSort()
 				fmt.Println("2. Reverse Bubble Sort")
-				Golang.RevBubbleSort()
+				golang.RevBubbleSort()
 			} else if choice == 3 {
-				Array.PrintPresetArray()
+				array.PrintPresetArray()
 				fmt.Println("1. Selection Sort")
-				Golang.SelectionSort()
+				golang.SelectionSort()
 				fmt.Println("2. Reverse Selection Sort")
-				Golang.RevSelectionSort()
+				golang.RevSelectionSort()
 			} else if choice == 4 {
-				Array.PrintPresetArray()
+				array.PrintPresetArray()
 				fmt.Println("1. Insertion Sort")
-				Golang.InsertionSort()
+				golang.InsertionSort()
 				fmt.Println("2. Reverse Insertion Sort")
-				Golang.RevInsertionSort()
+				golang.RevInsertionSort()
 			} else if choice == 5 {
-				Array.PrintPresetArray()
+				array.PrintPresetArray()
 				fmt.Println("1. Merge Sort")
-				sortedlist := Golang.MergeSort(Array.TestArr)
+				sortedlist := golang.MergeSort(array.TestArr)
 				fmt.Println("Sorted Array:", sortedlist)
 				fmt.Println("2. Reverse Merge Sort")
-				sortedlist2 := Golang.RevMergeSort(Array.TestArr)
+				sortedlist2 := golang.RevMergeSort(array.TestArr)
 				fmt.Println("Sorted Array:", sortedlist2)
 			} else if choice == 0 {
 				break

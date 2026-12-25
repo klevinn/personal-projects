@@ -1,6 +1,7 @@
 
 from datetime import datetime
 from pathlib import Path
+from typing import Callable
 
 from forensics.hashing import (
     calculate_file_hash,
@@ -10,7 +11,11 @@ from forensics.metadata import get_file_metadata
 from forensics.paths import validate_file_path
 
 
-def display_menu(output_func=print):
+InputFunction = Callable[[str], str]
+OutputFunction = Callable[[str], None]
+
+
+def display_menu(output_func: OutputFunction = print) -> None:
     output_func("\n================================")
     output_func("     DIGITAL FORENSICS TOOL")
     output_func("================================")
@@ -22,7 +27,10 @@ def display_menu(output_func=print):
     output_func("================================")
 
 
-def prompt_for_file_path(input_func, output_func=print) -> Path | None:
+def prompt_for_file_path(
+    input_func: InputFunction,
+    output_func: OutputFunction = print,
+) -> Path | None:
     while True:
         raw_path = input_func(
             "\nEnter the file path (or 'q' to return): "
@@ -42,7 +50,10 @@ def format_timestamp(value: datetime) -> str:
     return value.strftime("%Y-%m-%d %H:%M:%S")
 
 
-def display_file_metadata(file_path: Path, output_func=print):
+def display_file_metadata(
+    file_path: Path,
+    output_func: OutputFunction = print,
+) -> None:
     try:
         metadata = get_file_metadata(file_path)
 
@@ -79,7 +90,10 @@ def display_file_metadata(file_path: Path, output_func=print):
     output_func("===================================")
 
 
-def display_file_hashes(file_path: Path, output_func=print):
+def display_file_hashes(
+    file_path: Path,
+    output_func: OutputFunction = print,
+) -> None:
     output_func("\n========== FILE HASHES ==========")
     output_func(f"File: {file_path.name}")
 
@@ -87,16 +101,22 @@ def display_file_hashes(file_path: Path, output_func=print):
         sha256_hash = calculate_file_hash(file_path, "sha256")
         md5_hash = calculate_file_hash(file_path, "md5")
 
-    except (ValueError, OSError) as error:
+    except (ValueError, OSError, RuntimeError) as error:
         output_func(f"Unable to calculate hashes: {error}")
         return
 
     output_func(f"SHA-256: {sha256_hash}")
-    output_func(f"MD5:     {md5_hash}")
+    output_func(
+        f"MD5:     {md5_hash} "
+        "(compatibility only; not suitable for modern security verification)"
+    )
     output_func("=================================")
 
 
-def handle_hash_comparison(input_func, output_func=print):
+def handle_hash_comparison(
+    input_func: InputFunction,
+    output_func: OutputFunction = print,
+) -> None:
     output_func("\n========== FILE COMPARISON ==========")
     output_func("Select the first file.")
 
@@ -115,7 +135,7 @@ def handle_hash_comparison(input_func, output_func=print):
     try:
         identical = compare_files(first_file, second_file)
 
-    except (ValueError, OSError) as error:
+    except (ValueError, OSError, RuntimeError) as error:
         output_func(f"\nUnable to compare files: {error}")
         return
 
@@ -133,9 +153,9 @@ def handle_hash_comparison(input_func, output_func=print):
 
 def handle_hash_menu(
     selected_file: Path | None,
-    input_func,
-    output_func=print
-):
+    input_func: InputFunction,
+    output_func: OutputFunction = print,
+) -> None:
     if selected_file is None:
         output_func("\nPlease select a file first.")
         return
@@ -162,7 +182,10 @@ def handle_hash_menu(
             output_func("\nInvalid option. Please try again.")
 
 
-def run_cli(input_func=None, output_func=print):
+def run_cli(
+    input_func: InputFunction | None = None,
+    output_func: OutputFunction = print,
+) -> None:
     if input_func is None:
         input_func = input
 
@@ -204,8 +227,8 @@ def run_cli(input_func=None, output_func=print):
 
         elif choice == "4":
             output_func(
-                "\nFile type identification will be implemented "
-                "in Milestone 4."
+                "\nFile type identification is not implemented "
+                "and is outside the current scope."
             )
 
         elif choice == "5":

@@ -319,10 +319,9 @@ Cursor movement starts disabled. Use the emergency stop if the cursor moves unex
 
 ### Install
 
-Clone the repository:
+Open a terminal in the repository and enter the project directory:
 
-```bash
-git clone <your-repository-url>
+```powershell
 cd mini-projects\colour-bot
 ```
 
@@ -340,8 +339,8 @@ Activate it in Windows PowerShell:
 
 Install the libraries:
 
-```bash
-pip install opencv-python numpy mss pynput
+```powershell
+python -m pip install -r requirements.txt
 ```
 
 Run the program:

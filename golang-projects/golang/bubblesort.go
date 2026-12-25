@@ -3,33 +3,33 @@ package golang
 import (
 	"fmt"
 
-	"github.com/klevinn/Golang-Projects/Array"
+	"github.com/klevinn/Golang-Projects/array"
 )
 
 func BubbleSort() {
-	n := len(Array.PresetArr)
+	n := len(array.PresetArr)
 	for i := 0; i < n; i++ {
 		for j := 0; j < n-1; j++ {
-			if Array.PresetArr[j] > Array.PresetArr[j+1] {
-				store := Array.PresetArr[j]
-				Array.PresetArr[j] = Array.PresetArr[j+1]
-				Array.PresetArr[j+1] = store
+			if array.PresetArr[j] > array.PresetArr[j+1] {
+				store := array.PresetArr[j]
+				array.PresetArr[j] = array.PresetArr[j+1]
+				array.PresetArr[j+1] = store
 			}
 		}
 	}
-	fmt.Println("Sorted Array:", Array.PresetArr)
+	fmt.Println("Sorted Array:", array.PresetArr)
 }
 
 func RevBubbleSort() {
-	n := len(Array.PresetArr)
+	n := len(array.PresetArr)
 	for i := 0; i < n; i++ {
 		for j := 0; j < n-1; j++ {
-			if Array.PresetArr[j] < Array.PresetArr[j+1] {
-				store := Array.PresetArr[j]
-				Array.PresetArr[j] = Array.PresetArr[j+1]
-				Array.PresetArr[j+1] = store
+			if array.PresetArr[j] < array.PresetArr[j+1] {
+				store := array.PresetArr[j]
+				array.PresetArr[j] = array.PresetArr[j+1]
+				array.PresetArr[j+1] = store
 			}
 		}
 	}
-	fmt.Println("Reverse Sorted Array:", Array.PresetArr)
+	fmt.Println("Reverse Sorted Array:", array.PresetArr)
 }

@@ -3,41 +3,41 @@ package golang
 import (
 	"fmt"
 
-	"github.com/klevinn/Golang-Projects/Array"
+	"github.com/klevinn/Golang-Projects/array"
 )
 
 func SelectionSort() {
-	n := len(Array.PresetArr)
+	n := len(array.PresetArr)
 	for i := 0; i < n; i++ {
 		lowest := i
 		for j := i + 1; j < n; j++ {
-			if Array.PresetArr[j] < Array.PresetArr[lowest] {
+			if array.PresetArr[j] < array.PresetArr[lowest] {
 				lowest = j
 			}
 		}
 
-		store := Array.PresetArr[i]
-		Array.PresetArr[i] = Array.PresetArr[lowest]
-		Array.PresetArr[lowest] = store
+		store := array.PresetArr[i]
+		array.PresetArr[i] = array.PresetArr[lowest]
+		array.PresetArr[lowest] = store
 	}
 
-	fmt.Println("Sorted Array:", Array.PresetArr)
+	fmt.Println("Sorted Array:", array.PresetArr)
 }
 
 func RevSelectionSort() {
-	n := len(Array.PresetArr)
+	n := len(array.PresetArr)
 	for i := 0; i < n; i++ {
 		lowest := i
 		for j := i + 1; j < n; j++ {
-			if Array.PresetArr[j] > Array.PresetArr[lowest] {
+			if array.PresetArr[j] > array.PresetArr[lowest] {
 				lowest = j
 			}
 		}
 
-		store := Array.PresetArr[i]
-		Array.PresetArr[i] = Array.PresetArr[lowest]
-		Array.PresetArr[lowest] = store
+		store := array.PresetArr[i]
+		array.PresetArr[i] = array.PresetArr[lowest]
+		array.PresetArr[lowest] = store
 	}
 
-	fmt.Println("Reverse Sorted Array:", Array.PresetArr)
+	fmt.Println("Reverse Sorted Array:", array.PresetArr)
 }

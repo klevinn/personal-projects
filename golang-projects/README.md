@@ -1,23 +1,32 @@
-# Golang Projects
-A repository of simple Golang Projects converted from Python
+# Go and Python Algorithm Projects
 
-## List of projects
+A collection of small algorithm and conversion exercises, with matching Go
+and Python implementations where available.
 
-[BinaryToDecimal](Python/binarytodecimal/README.md)
-A simple CLI project that converts Binary to Decimal and Decimal to Binary [[Python](Python/binarytodecimal/binarytodecimal.py) / [Golang](Golang/binarytodecimal.go)]
+## Projects
 
-[Bubble Sort](Python/bubblesort/README.md)
-A simple algorithm that performs bubble sort on an array of integers [[Python](Python/bubblesort/bubblesort.py) / [Golang](Golang/bubblesort.go)]
+| Project | Python | Go |
+|---|---|---|
+| Binary/decimal conversion | [Source](python/binarytodecimal/binarytodecimal.py) | [Source](golang/binarytodecimal.go) |
+| Bubble sort | [Source](python/bubblesort/bubblesort.py) | [Source](golang/bubblesort.go) |
+| Selection sort | [Source](python/selectionsort/selectionsort.py) | [Source](golang/selectionsort.go) |
+| Insertion sort | [Source](python/insertionsort/insertionsort.py) | [Source](golang/insertionsort.go) |
+| Merge sort | [Source](python/mergesort/mergesort.py) | [Source](golang/mergesort.go) |
+| Reverse merge sort | [Source](python/mergesort/reversemergesort.py) | [Source](golang/revmergesort.go) |
 
-[Selection Sort](Python/selectionsort/README.md)
-A simple algorithm that performs selection sort on an array of integers [[Python](Python/selectionsort/selectionsort.py) / [Golang](Golang/selectionsort.go)]
+## Run the Go menu
 
-[Insertion Sort](Python/insertionsort/README.md)
-A simple algorithm that performs insertion sort on an array of integers [[Python](Python/insertionsort/insertionsort.py) / [Golang](Golang/insertionsort.go)]
+Requires Go 1.21 or later.
 
-[Merge Sort](Python/mergesort/README.md)
-A simple algorithm that performs merge sort on an array of integers [[Python](Python/mergesort/mergesort.py) / [Golang](Golang/mergesort.go)]
+```powershell
+cd golang-projects
+go run .
+```
 
-[Reverse Merge Sort](Python/mergesort/README.md)
-A simple algorithm that performs reverse merge sort on an array of integers [[Python](Python/mergesort/reversemergesort.py) / [Golang](Golang/revmergesort.go)]
+Build or test all packages:
+
+```powershell
+go build ./...
+go test ./...
+```
 

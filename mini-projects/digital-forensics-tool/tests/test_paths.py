@@ -36,6 +36,21 @@ class TestValidateFilePath(unittest.TestCase):
 
         self.assertEqual(result, self.test_file)
 
+    def test_single_quoted_file_path(self):
+        quoted_path = f"'{self.test_file}'"
+
+        result = validate_file_path(quoted_path)
+
+        self.assertEqual(result, self.test_file)
+
+    def test_quoted_empty_path(self):
+        with self.assertRaises(ValueError):
+            validate_file_path('""')
+
+    def test_non_string_path(self):
+        with self.assertRaises(ValueError):
+            validate_file_path(None)
+
     def test_empty_path(self):
         with self.assertRaises(ValueError):
             validate_file_path("")

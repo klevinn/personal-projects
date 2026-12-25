@@ -84,6 +84,32 @@ class TestFileHashing(unittest.TestCase):
                 chunk_size=0
             )
 
+    def test_float_chunk_size(self):
+        with self.assertRaises(ValueError):
+            calculate_file_hash(
+                self.first_file,
+                chunk_size=1.5
+            )
+
+    def test_boolean_chunk_size(self):
+        with self.assertRaises(ValueError):
+            calculate_file_hash(
+                self.first_file,
+                chunk_size=True
+            )
+
+    def test_algorithm_is_case_insensitive(self):
+        expected = hashlib.sha256(
+            b"Digital forensics"
+        ).hexdigest()
+
+        result = calculate_file_hash(
+            self.first_file,
+            " SHA256 "
+        )
+
+        self.assertEqual(result, expected)
+
     def test_directory_is_rejected(self):
         with self.assertRaises(ValueError):
             calculate_file_hash(self.directory)
