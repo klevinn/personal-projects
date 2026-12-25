@@ -2,6 +2,10 @@
 from datetime import datetime
 from pathlib import Path
 
+from forensics.hashing import (
+    calculate_file_hash,
+    compare_files,
+)
 from forensics.metadata import get_file_metadata
 from forensics.paths import validate_file_path
 
@@ -75,6 +79,89 @@ def display_file_metadata(file_path: Path, output_func=print):
     output_func("===================================")
 
 
+def display_file_hashes(file_path: Path, output_func=print):
+    output_func("\n========== FILE HASHES ==========")
+    output_func(f"File: {file_path.name}")
+
+    try:
+        sha256_hash = calculate_file_hash(file_path, "sha256")
+        md5_hash = calculate_file_hash(file_path, "md5")
+
+    except (ValueError, OSError) as error:
+        output_func(f"Unable to calculate hashes: {error}")
+        return
+
+    output_func(f"SHA-256: {sha256_hash}")
+    output_func(f"MD5:     {md5_hash}")
+    output_func("=================================")
+
+
+def handle_hash_comparison(input_func, output_func=print):
+    output_func("\n========== FILE COMPARISON ==========")
+    output_func("Select the first file.")
+
+    first_file = prompt_for_file_path(input_func, output_func)
+
+    if first_file is None:
+        return
+
+    output_func("\nSelect the second file.")
+
+    second_file = prompt_for_file_path(input_func, output_func)
+
+    if second_file is None:
+        return
+
+    try:
+        identical = compare_files(first_file, second_file)
+
+    except (ValueError, OSError) as error:
+        output_func(f"\nUnable to compare files: {error}")
+        return
+
+    output_func("\n========== COMPARISON RESULT ==========")
+    output_func(f"First file:  {first_file.name}")
+    output_func(f"Second file: {second_file.name}")
+
+    if identical:
+        output_func("Result: Files have matching SHA-256 hashes.")
+    else:
+        output_func("Result: Files have different SHA-256 hashes.")
+
+    output_func("=======================================")
+
+
+def handle_hash_menu(
+    selected_file: Path | None,
+    input_func,
+    output_func=print
+):
+    if selected_file is None:
+        output_func("\nPlease select a file first.")
+        return
+
+    while True:
+        output_func("\n========== HASH ANALYSIS ==========")
+        output_func("1. Calculate hashes for selected file")
+        output_func("2. Compare two files")
+        output_func("3. Return to main menu")
+        output_func("===================================")
+
+        choice = input_func("\nSelect an option: ").strip()
+
+        if choice == "1":
+            display_file_hashes(selected_file, output_func)
+
+        elif choice == "2":
+            handle_hash_comparison(input_func, output_func)
+
+        elif choice == "3":
+            break
+
+        else:
+            output_func("\nInvalid option. Please try again.")
+
+
 def run_cli(input_func=None, output_func=print):
     if input_func is None:
         input_func = input
@@ -100,16 +187,15 @@ def run_cli(input_func=None, output_func=print):
                 output_func(f"\nFile selected: {selected_file}")
 
         elif choice == "2":
-            output_func(
-                "\nHash calculation will be implemented "
-                "in Milestone 3."
+            handle_hash_menu(
+                selected_file,
+                input_func,
+                output_func
             )
 
         elif choice == "3":
             if selected_file is None:
-                output_func(
-                    "\nPlease select a file first."
-                )
+                output_func("\nPlease select a file first.")
             else:
                 display_file_metadata(
                     selected_file,
