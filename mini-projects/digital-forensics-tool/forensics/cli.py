@@ -3,6 +3,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Callable
 
+from forensics.file_identification import identify_file_type
 from forensics.hashing import (
     calculate_file_hash,
     compare_files,
@@ -88,6 +89,35 @@ def display_file_metadata(
         )
 
     output_func("===================================")
+
+
+def display_file_identification(
+    file_path: Path,
+    output_func: OutputFunction = print,
+) -> None:
+    try:
+        result = identify_file_type(file_path)
+
+    except (ValueError, OSError) as error:
+        output_func(f"\nUnable to identify file type: {error}")
+        return
+
+    output_func("\n========== FILE TYPE IDENTIFICATION ==========")
+    output_func(f"File: {result.file_name}")
+    output_func(f"Extension: {result.extension or '[none]'}")
+    output_func(f"Detected type: {result.detected_type}")
+    output_func(f"Extension assessment: {result.extension_status}")
+
+    if result.expected_extensions:
+        expected = ", ".join(result.expected_extensions)
+        output_func(f"Usual extensions: {expected}")
+
+    output_func(f"Details: {result.details}")
+    output_func(
+        "\nNote: File signatures are indicators, "
+        "not proof of file safety or authenticity."
+    )
+    output_func("===============================================")
 
 
 def display_file_hashes(
@@ -202,7 +232,7 @@ def run_cli(
         if choice == "1":
             file_path = prompt_for_file_path(
                 input_func,
-                output_func
+                output_func,
             )
 
             if file_path is not None:
@@ -213,7 +243,7 @@ def run_cli(
             handle_hash_menu(
                 selected_file,
                 input_func,
-                output_func
+                output_func,
             )
 
         elif choice == "3":
@@ -222,14 +252,17 @@ def run_cli(
             else:
                 display_file_metadata(
                     selected_file,
-                    output_func
+                    output_func,
                 )
 
         elif choice == "4":
-            output_func(
-                "\nFile type identification is not implemented "
-                "and is outside the current scope."
-            )
+            if selected_file is None:
+                output_func("\nPlease select a file first.")
+            else:
+                display_file_identification(
+                    selected_file,
+                    output_func,
+                )
 
         elif choice == "5":
             output_func("\nExiting Digital Forensics Explorer.")

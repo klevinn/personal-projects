@@ -1,3 +1,4 @@
+
 import tempfile
 import unittest
 from pathlib import Path
@@ -66,6 +67,29 @@ class TestCliNavigation(unittest.TestCase):
 
     def test_hash_menu_requires_selected_file(self):
         output = self.run_cli_with_answers(["2", "5"])
+
+        self.assertIn(
+            "\nPlease select a file first.",
+            output,
+        )
+
+    def test_select_file_and_identify_type(self):
+        png_file = Path(self.temp_dir.name) / "sample.png"
+        png_file.write_bytes(b"\x89PNG\r\n\x1a\nrest")
+
+        output = self.run_cli_with_answers(
+            ["1", str(png_file), "4", "5"]
+        )
+
+        self.assertTrue(
+            any("FILE TYPE IDENTIFICATION" in line for line in output)
+        )
+        self.assertTrue(
+            any("Detected type: PNG image" in line for line in output)
+        )
+
+    def test_identification_requires_selected_file(self):
+        output = self.run_cli_with_answers(["4", "5"])
 
         self.assertIn(
             "\nPlease select a file first.",
